@@ -196,6 +196,11 @@ name = "embedded-shell"
 version = "0.0.1"
 dependencies = [
  "edline",
+ "embedded-hal-async",
+ "embedded-io-async",
+ "embedded-keycode",
+ "heapless",
+ "serkey",
 ]
 
 [[package]]
@@ -245,6 +250,7 @@ dependencies = [
  "embedded-io",
  "embedded-io-adapters",
  "embedded-io-async",
+ "embedded-shell",
  "heapless",
  "serkey",
  "static_cell",

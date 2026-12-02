@@ -11,3 +11,7 @@ embedded-shell = { path = "embedded-shell" }
 edline = { version = "0.1.0" }
 serkey = { version = "0.3.1" }
 embedded-keycode = { version = "0.3.1" }
+
+embedded-hal-async = { version = "1.0.0" }
+embedded-io-async = { version = "0.7.0" }
+heapless = { version = "0.9.3" }

@@ -1,4 +1,5 @@
 use static_cell::StaticCell;
+use embedded_shell as sh;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
@@ -29,8 +30,11 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let mut terminal = edline::with_console(edline::tag::CharAttrMonoColor, line_buf, history_buf, stdout, config);
-    terminal.set_prompt("> ");
-    edline::simple_task(terminal, key_reader, true).await;
+    let mut commands = sh::Commands::<8>::new();
+    commands.add("example", "An example command", || {
+        println!("Example command executed");
+    });
+    sh::task(terminal, key_reader, &mut commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {

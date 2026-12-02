@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+embedded-shell = { workspace = true }
 edline = { workspace = true }
 serkey = { workspace = true }
 
