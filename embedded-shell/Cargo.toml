@@ -1,0 +1,12 @@
+[package]
+name = "embedded-shell"
+version = "0.0.1"
+edition = "2024"
+authors = ["Yutaka Saito <ypsitau@gmail.com>"]
+license = "MIT OR Apache-2.0"
+description = "A simple shell for embedded systems"
+repository = "https://github.com/ypsitau/embedded-shell"
+readme = { workspace = true }
+
+[dependencies]
+edline = { workspace = true }
