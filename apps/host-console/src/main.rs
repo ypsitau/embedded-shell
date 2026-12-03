@@ -29,7 +29,7 @@ async fn main() -> std::io::Result<()> {
         static STATIC_CELL: StaticCell<[u8; BUFSIZE]> = StaticCell::new();
         STATIC_CELL.init([0u8; BUFSIZE])
     };
-    let mut terminal = edline::with_console(edline::tag::CharAttrMonoColor, line_buf, history_buf, stdout, config);
+    let terminal = edline::with_console(edline::tag::CharAttrMonoColor, line_buf, history_buf, stdout, config);
     let mut commands = sh::Commands::<8>::new();
     commands.add("example", "An example command", || {
         println!("Example command executed");

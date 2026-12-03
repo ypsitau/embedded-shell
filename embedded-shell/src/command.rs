@@ -1,9 +1,9 @@
 use heapless::Vec;
 
 pub struct Command {
-    name: &'static str,
-    description: &'static str,
-    execute: fn(),
+    pub name: &'static str,
+    pub description: &'static str,
+    pub execute: fn(),
 }
 
 pub struct Commands<const N: usize> {
@@ -23,10 +23,7 @@ impl<const N: usize> Commands<N> {
             description,
             execute,
         };
-        let index = self
-            .commands
-            .iter()
-            .position(|existing| existing.name > name)
+        let index = self.commands.iter().position(|existing| existing.name > name)
             .unwrap_or(self.commands.len());
         let _ = self.commands.insert(index, command);
     }
@@ -43,12 +40,39 @@ impl<const N: usize> Commands<N> {
         self.commands.is_empty()
     }
 
-    pub fn find(&self, name: &str) -> Option<&Command> {
-        let index = self.commands.partition_point(|command| command.name < name);
-        self.commands
-            .get(index)
-            .filter(|command| command.name == name)
+    pub fn get(&self, index: usize) -> Option<&Command> {
+        self.commands.get(index)
     }
+
+    pub fn get_by_name(&self, name: &str) -> Option<&Command> {
+        let index = self.commands.partition_point(|command| command.name < name);
+        self.commands.get(index).filter(|command| command.name == name)
+    }
+
+    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
+        let len = self.commands.len();
+        if len == 0 { return None; }
+        *index = *index % len;
+        for _ in 0..len {
+            let command = &self.commands[*index];
+            *index = if *index + 1 == len { 0 } else { *index + 1 };
+            if command.name.contains(name_part) { return Some(command); }
+        }
+        None
+    }
+
+    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
+        let len = self.commands.len();
+        if len == 0 { return None; }
+        *index = *index % len;
+        for _ in 0..len {
+            let command = &self.commands[*index];
+            *index = if *index == 0 { len - 1 } else { *index - 1 };
+            if command.name.contains(name_part) { return Some(command); }
+        }
+        None
+    }
+
 }
 
 #[cfg(test)]
@@ -68,15 +92,53 @@ mod tests {
     }
 
     #[test]
-    fn find_returns_first_match_and_none_for_missing_name() {
+    fn get_by_name_returns_first_match_and_none_for_missing_name() {
         let mut commands = Commands::<2>::new();
         commands.add("alpha", "first", || {});
         commands.add("alpha", "second", || {});
 
         assert_eq!(
-            commands.find("alpha").map(|command| command.description),
+            commands.get_by_name("alpha").map(|command| command.description),
             Some("first")
         );
-        assert!(commands.find("missing").is_none());
+        assert!(commands.get_by_name("missing").is_none());
+    }
+
+    #[test]
+    fn find_next_and_prev_wrap_from_the_start_index() {
+        let mut commands = Commands::<3>::new();
+        commands.add("alpha", "", || {});
+        commands.add("beta", "", || {});
+        commands.add("gamma", "", || {});
+
+        let mut next_index = 2;
+        assert_eq!(
+            commands.find_next("alp", &mut next_index).map(|command| command.name),
+            Some("alpha")
+        );
+        assert_eq!(next_index, 1);
+        assert_eq!(
+            commands.find_next("a", &mut next_index).map(|command| command.name),
+            Some("beta")
+        );
+        assert_eq!(next_index, 2);
+
+        let mut prev_index = 0;
+        assert_eq!(
+            commands.find_prev("gam", &mut prev_index).map(|command| command.name),
+            Some("gamma")
+        );
+        assert_eq!(prev_index, 2);
+    }
+
+    #[test]
+    fn find_next_stops_after_one_cycle_without_a_match() {
+        let mut commands = Commands::<2>::new();
+        commands.add("alpha", "", || {});
+        commands.add("beta", "", || {});
+
+        let mut index = 1;
+        assert!(commands.find_next("missing", &mut index).is_none());
+        assert_eq!(index, 1);
     }
 }

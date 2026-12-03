@@ -7,7 +7,7 @@ mod command;
 pub use command::{Command, Commands};
 
 pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
-    mut key_reader: impl keycode::ReadKey, commands: &mut Commands<N>)
+    mut key_reader: impl keycode::ReadKey, _commands: &mut Commands<N>)
 {
     let mut sbuf_result: heapless::String<128> = heapless::String::new();
     let mut sbuf_completion: heapless::String<128> = heapless::String::new();
