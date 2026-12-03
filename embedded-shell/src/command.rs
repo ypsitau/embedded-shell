@@ -56,7 +56,7 @@ impl<const N: usize> Commands<N> {
         for _ in 0..len {
             let command = &self.commands[*index];
             *index = if *index + 1 == len { 0 } else { *index + 1 };
-            if command.name.contains(name_part) { return Some(command); }
+            if command.name.starts_with(name_part) { return Some(command); }
         }
         None
     }
@@ -68,11 +68,10 @@ impl<const N: usize> Commands<N> {
         for _ in 0..len {
             let command = &self.commands[*index];
             *index = if *index == 0 { len - 1 } else { *index - 1 };
-            if command.name.contains(name_part) { return Some(command); }
+            if command.name.starts_with(name_part) { return Some(command); }
         }
         None
     }
-
 }
 
 #[cfg(test)]
@@ -119,6 +118,11 @@ mod tests {
         assert_eq!(next_index, 1);
         assert_eq!(
             commands.find_next("a", &mut next_index).map(|command| command.name),
+            Some("alpha")
+        );
+        assert_eq!(next_index, 1);
+        assert_eq!(
+            commands.find_next("be", &mut next_index).map(|command| command.name),
             Some("beta")
         );
         assert_eq!(next_index, 2);
@@ -128,7 +132,12 @@ mod tests {
             commands.find_prev("gam", &mut prev_index).map(|command| command.name),
             Some("gamma")
         );
-        assert_eq!(prev_index, 2);
+        assert_eq!(prev_index, 1);
+        assert_eq!(
+            commands.find_prev("b", &mut prev_index).map(|command| command.name),
+            Some("beta")
+        );
+        assert_eq!(prev_index, 0);
     }
 
     #[test]

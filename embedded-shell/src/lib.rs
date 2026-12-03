@@ -7,13 +7,13 @@ mod command;
 pub use command::{Command, Commands};
 
 pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
-    mut key_reader: impl keycode::ReadKey, _commands: &mut Commands<N>)
+    mut key_reader: impl keycode::ReadKey, commands: &mut Commands<N>)
 {
     let mut sbuf_result: heapless::String<128> = heapless::String::new();
     let mut sbuf_completion: heapless::String<128> = heapless::String::new();
     let mut sbuf = String::<128>::new();
-    let mut cnt_completition = 0;
     terminal.begin().await;
+    let mut index_command;
     loop {
         let key = terminal.read_key(&mut key_reader).await;
         if let Ok(key) = key {
@@ -26,22 +26,17 @@ pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
                     terminal.print(&sbuf).await;
                 }
                 Event::ReqCompletionFirst => {
-                    cnt_completition = 0;
-                    sbuf_completion.clear();
-                    write!(sbuf_completion, "{}", cnt_completition).ok();
-                    terminal.fulfill_completion(&sbuf_completion).await;
+                    index_command = 0;
+                    terminal.read_result_str(&mut sbuf_result).ok();
+                    if let Some(command) = commands.find_next(&sbuf_result, &mut index_command) {
+                        sbuf_completion.clear();
+                        write!(sbuf_completion, "{}", command.name).ok();
+                        terminal.fulfill_completion(&sbuf_completion).await;
+                    }
                 }
                 Event::ReqCompletionPrev => {
-                    cnt_completition -= 1;
-                    sbuf_completion.clear();
-                    write!(sbuf_completion, "{}", cnt_completition).ok();
-                    terminal.fulfill_completion(&sbuf_completion).await;
                 }
                 Event::ReqCompletionNext => {
-                    cnt_completition += 1;
-                    sbuf_completion.clear();
-                    write!(sbuf_completion, "{}", cnt_completition).ok();
-                    terminal.fulfill_completion(&sbuf_completion).await;
                 }
                 Event::None => {}
             }

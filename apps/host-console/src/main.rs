@@ -1,6 +1,10 @@
 use static_cell::StaticCell;
 use embedded_shell as sh;
 
+fn dummy_command() {
+    println!("Dummy command executed");
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
     crossterm::terminal::enable_raw_mode()?;
@@ -30,10 +34,24 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColor, line_buf, history_buf, stdout, config);
-    let mut commands = sh::Commands::<8>::new();
+    let mut commands = sh::Commands::<11>::new();
     commands.add("example", "An example command", || {
         println!("Example command executed");
     });
+    for (name, description) in [
+        ("print", "Dummy: print text"),
+        ("cd", "Dummy: change directory"),
+        ("dir", "Dummy: list directory contents"),
+        ("help", "Dummy: show help"),
+        ("clear", "Dummy: clear the screen"),
+        ("echo", "Dummy: print arguments"),
+        ("pwd", "Dummy: show current directory"),
+        ("cat", "Dummy: display a file"),
+        ("mkdir", "Dummy: create a directory"),
+        ("exit", "Dummy: exit the shell"),
+    ] {
+        commands.add(name, description, dummy_command);
+    }
     sh::task(terminal, key_reader, &mut commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
