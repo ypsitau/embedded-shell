@@ -1,29 +1,10 @@
 use core::fmt::Write;
 use edline::{Terminal, Event, Output};
 use embedded_keycode as keycode;
-use heapless::{String, Vec};
+use heapless::String;
 
-pub struct Command {
-    name: &'static str,
-    description: &'static str,
-    execute: fn(),
-}
-
-pub struct Commands<const N: usize> {
-    commands: Vec<Command, N>,
-}
-
-impl<const N: usize> Commands<N> {
-    pub fn new() -> Self {
-        Self {
-            commands: Vec::new(),
-        }
-    }
-    pub fn add(&mut self, name: &'static str, description: &'static str, execute: fn())  {
-        let command = Command { name, description, execute };
-        self.commands.push(command);
-    }
-}
+mod command;
+pub use command::{Command, Commands};
 
 pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
     mut key_reader: impl keycode::ReadKey, commands: &mut Commands<N>)
