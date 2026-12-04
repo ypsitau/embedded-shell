@@ -107,9 +107,8 @@ dependencies = [
 
 [[package]]
 name = "edline"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "216fbdd6aac33a2ce6792150d63bdefd0f455efd9e24b56f153298b24ea4d595"
+version = "0.2.0"
+source = "git+https://github.com/ypsitau/edline.git#77733c06e07b6683fce945dcfce026166a1d4b7c"
 dependencies = [
  "embedded-graphics",
  "embedded-hal-async",
@@ -343,9 +342,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "portable-atomic"

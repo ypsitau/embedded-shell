@@ -13,7 +13,7 @@ pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
     let mut sbuf_completion: heapless::String<128> = heapless::String::new();
     let mut sbuf = String::<128>::new();
     terminal.begin().await;
-    let mut index_command;
+    let mut index_command = 0;
     loop {
         let key = terminal.read_key(&mut key_reader).await;
         if let Ok(key) = key {
@@ -27,7 +27,7 @@ pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
                 }
                 Event::ReqCompletionFirst => {
                     index_command = 0;
-                    terminal.read_result_str(&mut sbuf_result).ok();
+                    terminal.read_completion_hint_str(&mut sbuf_result).ok();
                     if let Some(command) = commands.find_next(&sbuf_result, &mut index_command) {
                         sbuf_completion.clear();
                         write!(sbuf_completion, "{}", command.name).ok();
@@ -35,8 +35,20 @@ pub async fn task<const N: usize>(mut terminal: Terminal<'_, impl Output>,
                     }
                 }
                 Event::ReqCompletionPrev => {
+                    terminal.read_completion_hint_str(&mut sbuf_result).ok();
+                    if let Some(command) = commands.find_prev(&sbuf_result, &mut index_command) {
+                        sbuf_completion.clear();
+                        write!(sbuf_completion, "{}", command.name).ok();
+                        terminal.fulfill_completion(&sbuf_completion).await;
+                    }
                 }
                 Event::ReqCompletionNext => {
+                    terminal.read_completion_hint_str(&mut sbuf_result).ok();
+                    if let Some(command) = commands.find_next(&sbuf_result, &mut index_command) {
+                        sbuf_completion.clear();
+                        write!(sbuf_completion, "{}", command.name).ok();
+                        terminal.fulfill_completion(&sbuf_completion).await;
+                    }
                 }
                 Event::None => {}
             }
