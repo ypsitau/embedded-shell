@@ -52,11 +52,11 @@ impl<const N: usize> Commands<N> {
     pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
         let len = self.commands.len();
         if len == 0 { return None; }
-        *index = core::cmp::min(*index, len - 1);
+        *index = if *index != usize::MAX && *index + 1 < len { *index + 1 } else { 0 };
         for _ in 0..len {
             let command = &self.commands[*index];
-            *index = if *index + 1 < len { *index + 1 } else { 0 };
             if command.name.starts_with(name_part) { return Some(command); }
+            *index = if *index + 1 < len { *index + 1 } else { 0 };
         }
         None
     }
@@ -64,11 +64,11 @@ impl<const N: usize> Commands<N> {
     pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
         let len = self.commands.len();
         if len == 0 { return None; }
-        *index = core::cmp::min(*index, len - 1);
+        *index = if *index == usize::MAX || *index == 0 { len - 1 } else { *index - 1 };
         for _ in 0..len {
             let command = &self.commands[*index];
-            *index = if *index == 0 { len - 1 } else { *index - 1 };
             if command.name.starts_with(name_part) { return Some(command); }
+            *index = if *index == 0 { len - 1 } else { *index - 1 };
         }
         None
     }
