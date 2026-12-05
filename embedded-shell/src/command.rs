@@ -1,23 +1,35 @@
+use alloc::boxed::Box;
+use core::{future::Future, pin::Pin};
 use heapless::Vec;
+use edline::Output;
 
-pub struct Command {
+pub struct Command<T: Output> {
     pub name: &'static str,
     pub description: &'static str,
-    pub execute: fn(),
+    pub execute: for<'env, 'terminal> fn(
+        &'env mut crate::Env<'terminal, T>,
+    ) -> Pin<Box<dyn Future<Output = ()> + 'env>>,
 }
 
-pub struct Commands<const N: usize> {
-    commands: Vec<Command, N>,
+pub struct Commands<const N: usize, T: Output> {
+    commands: Vec<Command<T>, N>,
 }
 
-impl<const N: usize> Commands<N> {
+impl<const N: usize, T: Output> Commands<N, T> {
     pub fn new() -> Self {
         Self {
             commands: Vec::new(),
         }
     }
 
-    pub fn add(&mut self, name: &'static str, description: &'static str, execute: fn()) {
+    pub fn add(
+        &mut self,
+        name: &'static str,
+        description: &'static str,
+        execute: for<'env, 'terminal> fn(
+            &'env mut crate::Env<'terminal, T>,
+        ) -> Pin<Box<dyn Future<Output = ()> + 'env>>,
+    ) {
         let command = Command {
             name,
             description,
@@ -28,7 +40,7 @@ impl<const N: usize> Commands<N> {
         let _ = self.commands.insert(index, command);
     }
 
-    pub fn iter(&self) -> core::slice::Iter<'_, Command> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Command<T>> {
         self.commands.iter()
     }
 
@@ -40,16 +52,16 @@ impl<const N: usize> Commands<N> {
         self.commands.is_empty()
     }
 
-    pub fn get(&self, index: usize) -> Option<&Command> {
+    pub fn get(&self, index: usize) -> Option<&Command<T>> {
         self.commands.get(index)
     }
 
-    pub fn get_by_name(&self, name: &str) -> Option<&Command> {
+    pub fn get_by_name(&self, name: &str) -> Option<&Command<T>> {
         let index = self.commands.partition_point(|command| command.name < name);
         self.commands.get(index).filter(|command| command.name == name)
     }
 
-    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
+    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index != usize::MAX && *index + 1 < len { *index + 1 } else { 0 };
@@ -61,7 +73,7 @@ impl<const N: usize> Commands<N> {
         None
     }
 
-    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command> {
+    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index == usize::MAX || *index == 0 { len - 1 } else { *index - 1 };
@@ -78,13 +90,14 @@ impl<const N: usize> Commands<N> {
 mod tests {
     use super::Commands;
     use heapless::Vec;
+    use edline::DummyOutput;
 
     #[test]
     fn add_inserts_commands_in_name_order() {
-        let mut commands = Commands::<3>::new();
-        commands.add("zeta", "", || {});
-        commands.add("alpha", "", || {});
-        commands.add("beta", "", || {});
+        let mut commands = Commands::<3, DummyOutput>::new();
+        commands.add("zeta", "", |_| Box::pin(async {}));
+        commands.add("alpha", "", |_| Box::pin(async {}));
+        commands.add("beta", "", |_| Box::pin(async {}));
 
         let names: Vec<_, 3> = commands.iter().map(|command| command.name).collect();
         assert_eq!(names.as_slice(), ["alpha", "beta", "zeta"]);
@@ -92,9 +105,9 @@ mod tests {
 
     #[test]
     fn get_by_name_returns_first_match_and_none_for_missing_name() {
-        let mut commands = Commands::<2>::new();
-        commands.add("alpha", "first", || {});
-        commands.add("alpha", "second", || {});
+        let mut commands = Commands::<2, DummyOutput>::new();
+        commands.add("alpha", "first", |_| Box::pin(async {}));
+        commands.add("alpha", "second", |_| Box::pin(async {}));
 
         assert_eq!(
             commands.get_by_name("alpha").map(|command| command.description),
@@ -105,10 +118,10 @@ mod tests {
 
     #[test]
     fn find_next_and_prev_wrap_from_the_start_index() {
-        let mut commands = Commands::<3>::new();
-        commands.add("alpha", "", || {});
-        commands.add("beta", "", || {});
-        commands.add("gamma", "", || {});
+        let mut commands = Commands::<3, DummyOutput>::new();
+        commands.add("alpha", "", |_| Box::pin(async {}));
+        commands.add("beta", "", |_| Box::pin(async {}));
+        commands.add("gamma", "", |_| Box::pin(async {}));
 
         let mut next_index = 2;
         assert_eq!(
@@ -142,9 +155,9 @@ mod tests {
 
     #[test]
     fn find_next_stops_after_one_cycle_without_a_match() {
-        let mut commands = Commands::<2>::new();
-        commands.add("alpha", "", || {});
-        commands.add("beta", "", || {});
+        let mut commands = Commands::<2, DummyOutput>::new();
+        commands.add("alpha", "", |_| Box::pin(async {}));
+        commands.add("beta", "", |_| Box::pin(async {}));
 
         let mut index = 1;
         assert!(commands.find_next("missing", &mut index).is_none());

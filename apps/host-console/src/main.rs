@@ -1,10 +1,6 @@
 use static_cell::StaticCell;
 use embedded_shell as sh;
 
-fn dummy_command() {
-    println!("Dummy command executed");
-}
-
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
     crossterm::terminal::enable_raw_mode()?;
@@ -34,24 +30,62 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config);
-    let mut commands = sh::Commands::<11>::new();
-    commands.add("example", "An example command", || {
-        println!("Example command executed");
+    let mut commands = sh::Commands::<30, _>::new();
+    commands.add("example", "An example command", |env| {
+        Box::pin(async move {
+            env.print("Example command executed\n").await;
+        })
     });
-    for (name, description) in [
-        ("print", "Dummy: print text"),
-        ("cd", "Dummy: change directory"),
-        ("dir", "Dummy: list directory contents"),
-        ("help", "Dummy: show help"),
-        ("clear", "Dummy: clear the screen"),
-        ("echo", "Dummy: print arguments"),
-        ("pwd", "Dummy: show current directory"),
-        ("cat", "Dummy: display a file"),
-        ("mkdir", "Dummy: create a directory"),
-        ("exit", "Dummy: exit the shell"),
-    ] {
-        commands.add(name, description, dummy_command);
-    }
+    commands.add("print", "Dummy: print text", |env| {
+        Box::pin(async move {
+            env.print("Print command executed\n").await;
+        })
+    });
+    commands.add("cd", "Dummy: change directory", |env| {
+        Box::pin(async move {
+            env.print("Change directory command executed\n").await;
+        })
+    });
+    commands.add("dir", "Dummy: list directory contents", |env| {
+        Box::pin(async move {
+            env.print("List directory contents command executed\n").await;
+        })
+    });
+    commands.add("help", "Dummy: show help", |env| {
+        Box::pin(async move {
+            env.print("Show help command executed\n").await;
+        })
+    });
+    commands.add("clear", "Dummy: clear the screen", |env| {
+        Box::pin(async move {
+            env.print("Clear screen command executed\n").await;
+        })
+    });
+    commands.add("echo", "Dummy: print arguments", |env| {
+        Box::pin(async move {
+            env.print("Print arguments command executed\n").await;
+        })
+    });
+    commands.add("pwd", "Dummy: show current directory", |env| {
+        Box::pin(async move {
+            env.print("Show current directory command executed\n").await;
+        })
+    });
+    commands.add("cat", "Dummy: display a file", |env| {
+        Box::pin(async move {
+            env.print("Display file command executed\n").await;
+        })
+    });
+    commands.add("mkdir", "Dummy: create a directory", |env| {
+        Box::pin(async move {
+            env.print("Create directory command executed\n").await;
+        })
+    });
+    commands.add("exit", "Dummy: exit the shell", |env| {
+        Box::pin(async move {
+            env.print("Exit shell command executed\n").await;
+        })
+    });
     sh::task(terminal, key_reader, &mut commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
