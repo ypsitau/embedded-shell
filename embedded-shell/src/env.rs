@@ -1,14 +1,14 @@
 use edline::{Terminal, Output};
 
-pub struct Env<'a, T: Output, const NBYTES_LINE: usize> {
+pub struct Env<'a, T: Output> {
     terminal: Terminal<'a, T>,
-    commands: crate::Commands<T, NBYTES_LINE>,
-    sbuf_line: heapless::String<NBYTES_LINE>,
+    commands: crate::Commands<T>,
+    sbuf_line: heapless::String<128>,
 }
 
-impl<'a, T: Output, const NBYTES_LINE: usize> Env<'a, T, NBYTES_LINE> {
+impl<'a, T: Output> Env<'a, T> {
     /// Creates an environment that owns the command list.
-    pub fn new(terminal: Terminal<'a, T>, commands: crate::Commands<T, NBYTES_LINE>) -> Self {
+    pub fn new(terminal: Terminal<'a, T>, commands: crate::Commands<T>) -> Self {
         Self { terminal, commands, sbuf_line: heapless::String::new() }
     }
 
@@ -17,7 +17,7 @@ impl<'a, T: Output, const NBYTES_LINE: usize> Env<'a, T, NBYTES_LINE> {
     }
 
     /// Returns the registered commands, including the currently executing command.
-    pub fn commands(&self) -> &crate::Commands<T, NBYTES_LINE> {
+    pub fn commands(&self) -> &crate::Commands<T> {
         &self.commands
     }
 
@@ -26,7 +26,7 @@ impl<'a, T: Output, const NBYTES_LINE: usize> Env<'a, T, NBYTES_LINE> {
         &self.sbuf_line
     }
 
-    pub fn line_mut(&mut self) -> &mut heapless::String<NBYTES_LINE> {
+    pub fn line_mut(&mut self) -> &mut heapless::String<128> {
         &mut self.sbuf_line
     }
 
@@ -69,15 +69,12 @@ mod tests {
         );
         let executions = Rc::new(Cell::new(0));
         let observed = Rc::clone(&executions);
-        let mut commands = crate::Commands::<_, 8>::new();
+        let mut commands = crate::Commands::new();
         commands.add("alpha", "", async move |env| {
             assert_eq!(env.line(), "alpha");
             observed.set(observed.get() + 1);
         });
         let mut env = super::Env::new(terminal, commands);
-        assert_eq!(env.line_mut().capacity(), 8);
-        assert!(env.line_mut().push_str("123456789").is_err());
-        env.line_mut().clear();
         let future = async {
             env.terminal().begin().await;
             env.terminal().process_key(serkey::Key::CookedChar('a')).await;

@@ -12,13 +12,10 @@ mod env;
 pub use env::Env;
 
 /// Runs the shell, taking ownership of its command list.
-///
-/// `NBYTES_LINE` is the line buffer's capacity in bytes. It must accommodate any
-/// line or completion hint produced by the terminal; edline may panic if it does not.
-pub async fn task<T: Output, const NBYTES_LINE: usize>(terminal: Terminal<'_, T>,
-    mut key_reader: impl keycode::ReadKey, commands: Commands<T, NBYTES_LINE>)
+pub async fn task<T: Output>(terminal: Terminal<'_, T>,
+    mut key_reader: impl keycode::ReadKey, commands: Commands<T>)
 {
-    let mut env = Env::<T, NBYTES_LINE>::new(terminal, commands);
+    let mut env = Env::new(terminal, commands);
     env.terminal().begin().await;
     env.terminal().set_prompt("> ");
     let mut index_command = usize::MAX;
