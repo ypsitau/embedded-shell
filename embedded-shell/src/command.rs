@@ -1,42 +1,46 @@
-use alloc::boxed::Box;
-use core::{future::Future, pin::Pin};
+use alloc::{boxed::Box, rc::Rc};
+use core::{cell::RefCell, future::Future, pin::Pin};
 use heapless::Vec;
 use edline::Output;
 
-pub struct Command<T: Output> {
+pub struct Command<const N: usize, T: Output> {
     pub name: &'static str,
     pub description: &'static str,
-    execute: Box<dyn CommandExecute<T>>,
+    execute: Rc<RefCell<dyn CommandExecute<N, T>>>,
 }
 
-trait CommandExecute<T: Output> {
+pub(crate) trait CommandExecute<const N: usize, T: Output> {
     fn call<'env, 'terminal>(
         &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
+        env: &'env mut crate::Env<'terminal, N, T>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>>;
 }
 
-impl<T: Output, F> CommandExecute<T> for F
+impl<const N: usize, T: Output, F> CommandExecute<N, T> for F
 where
-    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, N, T>),
 {
     fn call<'env, 'terminal>(
         &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
+        env: &'env mut crate::Env<'terminal, N, T>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>> {
         Box::pin(self(env))
     }
 }
 
-impl<T: Output> Command<T> {
+impl<const N: usize, T: Output> Command<N, T> {
+    pub(crate) fn executor(&self) -> Rc<RefCell<dyn CommandExecute<N, T>>> {
+        Rc::clone(&self.execute)
+    }
+
     /// Runs the command with the given environment.
-    pub async fn execute(&mut self, env: &mut crate::Env<'_, T>) {
-        self.execute.call(env).await;
+    pub async fn execute(&mut self, env: &mut crate::Env<'_, N, T>) {
+        self.execute.borrow_mut().call(env).await;
     }
 }
 
 pub struct Commands<const N: usize, T: Output> {
-    commands: Vec<Command<T>, N>,
+    commands: Vec<Command<N, T>, N>,
 }
 
 impl<const N: usize, T: Output> Commands<N, T> {
@@ -63,19 +67,19 @@ impl<const N: usize, T: Output> Commands<N, T> {
         execute: F,
     )
     where
-        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, N, T>),
     {
         let command = Command {
             name,
             description,
-            execute: Box::new(execute),
+            execute: Rc::new(RefCell::new(execute)),
         };
         let index = self.commands.iter().position(|existing| existing.name > name)
             .unwrap_or(self.commands.len());
         let _ = self.commands.insert(index, command);
     }
 
-    pub fn iter(&self) -> core::slice::Iter<'_, Command<T>> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Command<N, T>> {
         self.commands.iter()
     }
 
@@ -87,21 +91,21 @@ impl<const N: usize, T: Output> Commands<N, T> {
         self.commands.is_empty()
     }
 
-    pub fn get(&self, index: usize) -> Option<&Command<T>> {
+    pub fn get(&self, index: usize) -> Option<&Command<N, T>> {
         self.commands.get(index)
     }
 
-    pub fn get_by_name(&self, name: &str) -> Option<&Command<T>> {
+    pub fn get_by_name(&self, name: &str) -> Option<&Command<N, T>> {
         let index = self.commands.partition_point(|command| command.name < name);
         self.commands.get(index).filter(|command| command.name == name)
     }
 
-    pub fn get_by_name_mut(&mut self, name: &str) -> Option<&mut Command<T>> {
+    pub fn get_by_name_mut(&mut self, name: &str) -> Option<&mut Command<N, T>> {
         let index = self.commands.partition_point(|command| command.name < name);
         self.commands.get_mut(index).filter(|command| command.name == name)
     }
 
-    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
+    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<N, T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index != usize::MAX && *index + 1 < len { *index + 1 } else { 0 };
@@ -113,7 +117,7 @@ impl<const N: usize, T: Output> Commands<N, T> {
         None
     }
 
-    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
+    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<N, T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index == usize::MAX || *index == 0 { len - 1 } else { *index - 1 };
@@ -146,31 +150,56 @@ mod tests {
             &mut output_buf[..],
             edline::ConsoleConfig::default(),
         );
-        let mut env = crate::Env::new(terminal);
         let observed = Arc::new(AtomicUsize::new(0));
         let captured = Arc::clone(&observed);
         let mut count = 0;
-        let mut commands = Commands::<1, _>::new();
+        let cancelled = Arc::new(AtomicUsize::new(0));
+        let cancel_observed = Arc::clone(&cancelled);
+        let mut attempts = 0;
+        let mut commands = Commands::<3, _>::new();
+        commands.add("alpha", "other", async |_| {});
+        commands.add("cancel", "", async move |_| {
+            attempts += 1;
+            cancel_observed.store(attempts, Ordering::SeqCst);
+            if attempts == 1 {
+                core::future::pending::<()>().await;
+            }
+        });
         commands.add("count", "", async move |env| {
+            assert_eq!(env.commands().len(), 3);
+            assert_eq!(env.commands().get_by_name("count").unwrap().name, "count");
+            assert_eq!(env.commands().get_by_name("alpha").unwrap().description, "other");
             env.print("count\n").await;
             count += 1;
             captured.store(count, Ordering::SeqCst);
         });
 
-        assert!(commands.get_by_name_mut("missing").is_none());
+        let mut env = crate::Env::new(terminal, commands);
+        assert!(env.commands().get_by_name("missing").is_none());
         for expected in 1..=2 {
-            let command = commands.get_by_name_mut("count").unwrap();
-            let mut future = core::pin::pin!(command.execute(&mut env));
+            let mut future = core::pin::pin!(env.execute_command("count"));
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(observed.load(Ordering::SeqCst), expected - 1);
             assert!(matches!(future.as_mut().poll(&mut context), Poll::Ready(())));
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
+        {
+            let mut future = core::pin::pin!(env.execute_command("cancel"));
+            assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));
+        }
+        {
+            let mut future = core::pin::pin!(env.execute_command("cancel"));
+            assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
+        }
+        assert_eq!(cancelled.load(Ordering::SeqCst), 2);
+        assert_eq!(Arc::strong_count(&observed), 2);
+        drop(env);
+        assert_eq!(Arc::strong_count(&observed), 1);
     }
 
     #[test]
     fn add_accepts_async_functions() {
-        async fn execute(_env: &mut crate::Env<'_, DummyOutput>) {}
+        async fn execute(_env: &mut crate::Env<'_, 1, DummyOutput>) {}
 
         let mut commands = Commands::<1, DummyOutput>::new();
         commands.add("plain", "", execute);

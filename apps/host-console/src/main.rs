@@ -67,7 +67,7 @@ async fn main() -> std::io::Result<()> {
     commands.add("exit", "Dummy: exit the shell", async |env| {
         env.print("Exit shell command executed\n").await;
     });
-    sh::task(terminal, key_reader, &mut commands).await;
+    sh::task(terminal, key_reader, commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {
