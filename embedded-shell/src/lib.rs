@@ -26,7 +26,7 @@ pub async fn task<const N: usize, T: Output>(terminal: Terminal<'_, T>,
             match env.terminal().process_key(key).await {
                 Event::Entered => {
                     env.terminal().read_result_str(&mut sbuf_line).ok();
-                    if let Some(command) = commands.get_by_name(&sbuf_line) {
+                    if let Some(command) = commands.get_by_name_mut(&sbuf_line) {
                         (command.execute)(&mut env).await;
                     }
                 }

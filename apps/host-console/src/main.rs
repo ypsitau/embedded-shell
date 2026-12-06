@@ -31,14 +31,17 @@ async fn main() -> std::io::Result<()> {
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config);
     let mut commands = sh::Commands::<30, _>::new();
+    let mut n = 0;
     commands.add("example", "An example command", |env| {
         Box::pin(async move {
             env.print("Example command executed\n").await;
         })
     });
-    commands.add("print", "Dummy: print text", |env| {
+    commands.add("print", "Dummy: print text", move |env| {
+        n += 1;
         Box::pin(async move {
-            env.print("Print command executed\n").await;
+            env.print(format!("Print command executed {} times\n", n).as_str()).await;
+            //env.print("Print command executed\n").await;
         })
     });
     commands.add("cd", "Dummy: change directory", |env| {
