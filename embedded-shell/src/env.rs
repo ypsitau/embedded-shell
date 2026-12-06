@@ -1,13 +1,13 @@
 use edline::{Terminal, Output};
 
-pub struct Env<'a, const N: usize, T: Output> {
+pub struct Env<'a, T: Output> {
     terminal: Terminal<'a, T>,
-    commands: crate::Commands<N, T>,
+    commands: crate::Commands<T>,
 }
 
-impl<'a, const N: usize, T: Output> Env<'a, N, T> {
+impl<'a, T: Output> Env<'a, T> {
     /// Creates an environment that owns the command list.
-    pub fn new(terminal: Terminal<'a, T>, commands: crate::Commands<N, T>) -> Self {
+    pub fn new(terminal: Terminal<'a, T>, commands: crate::Commands<T>) -> Self {
         Self { terminal, commands }
     }
 
@@ -16,7 +16,7 @@ impl<'a, const N: usize, T: Output> Env<'a, N, T> {
     }
 
     /// Returns the registered commands, including the currently executing command.
-    pub fn commands(&self) -> &crate::Commands<N, T> {
+    pub fn commands(&self) -> &crate::Commands<T> {
         &self.commands
     }
 

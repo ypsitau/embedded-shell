@@ -12,8 +12,8 @@ mod env;
 pub use env::Env;
 
 /// Runs the shell, taking ownership of its command list.
-pub async fn task<const N: usize, T: Output>(terminal: Terminal<'_, T>,
-    mut key_reader: impl keycode::ReadKey, commands: Commands<N, T>)
+pub async fn task<T: Output>(terminal: Terminal<'_, T>,
+    mut key_reader: impl keycode::ReadKey, commands: Commands<T>)
 {
     let mut sbuf_line: heapless::String<128> = heapless::String::new();
     let mut env = Env::new(terminal, commands);

@@ -30,7 +30,7 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config);
-    let mut commands = sh::Commands::<30, _>::new();
+    let mut commands = sh::Commands::<_>::new();
     let mut n = 0;
     commands.add("example", "An example command", async |env| {
         env.print("Example command executed\n").await;
@@ -47,7 +47,11 @@ async fn main() -> std::io::Result<()> {
         env.print("List directory contents command executed\n").await;
     });
     commands.add("help", "Dummy: show help", async |env| {
-        env.print("Show help command executed\n").await;
+        let mut index = 0;
+        while let Some(command) = env.commands().get(index) {
+            env.print(format!("{:<10}: {}\n", command.name, command.description).as_str()).await;
+            index += 1;
+        }
     });
     commands.add("clear", "Dummy: clear the screen", async |env| {
         env.print("Clear screen command executed\n").await;
