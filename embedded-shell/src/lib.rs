@@ -25,12 +25,12 @@ pub async fn task<T: Output>(terminal: Terminal<'_, T>,
             if let serkey::Key::CookedCtrl(serkey::Ctrl::C) = key { break; }
             match env.terminal().process_key(key).await {
                 Event::Entered => {
-                    env.read_result_line().ok();
+                    env.read_result_line();
                     env.execute_command().await;
                 }
                 Event::ReqCompletionFirst => {
                     index_command = usize::MAX;
-                    env.read_completion_hint().ok();
+                    env.read_completion_hint();
                     if let Some(command) = env.commands().find_next(env.line(), &mut index_command) {
                         if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;
@@ -38,7 +38,7 @@ pub async fn task<T: Output>(terminal: Terminal<'_, T>,
                     }
                 }
                 Event::ReqCompletionPrev => {
-                    env.read_completion_hint().ok();
+                    env.read_completion_hint();
                     if let Some(command) = env.commands().find_prev(env.line(), &mut index_command) {
                         if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;
@@ -46,7 +46,7 @@ pub async fn task<T: Output>(terminal: Terminal<'_, T>,
                     }
                 }   
                 Event::ReqCompletionNext => {
-                    env.read_completion_hint().ok();
+                    env.read_completion_hint();
                     if let Some(command) = env.commands().find_next(env.line(), &mut index_command) {
                         if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;

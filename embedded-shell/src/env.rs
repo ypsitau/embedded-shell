@@ -3,13 +3,15 @@ use edline::{Terminal, Output};
 pub struct Env<'a, T: Output> {
     terminal: Terminal<'a, T>,
     commands: crate::Commands<T>,
-    sbuf_line: heapless::String<128>,
+    sbuf_line: alloc::string::String,
 }
 
 impl<'a, T: Output> Env<'a, T> {
     /// Creates an environment that owns the command list.
     pub fn new(terminal: Terminal<'a, T>, commands: crate::Commands<T>) -> Self {
-        Self { terminal, commands, sbuf_line: heapless::String::new() }
+        let mut sbuf_line = alloc::string::String::new();
+        sbuf_line.reserve(128);
+        Self { terminal, commands, sbuf_line }
     }
 
     pub fn terminal(&mut self) -> &mut Terminal<'a, T> {
@@ -26,16 +28,16 @@ impl<'a, T: Output> Env<'a, T> {
         &self.sbuf_line
     }
 
-    pub fn line_mut(&mut self) -> &mut heapless::String<128> {
+    pub fn line_mut(&mut self) -> &mut alloc::string::String {
         &mut self.sbuf_line
     }
 
-    pub(crate) fn read_result_line(&mut self) -> Result<(), heapless::CapacityError> {
-        self.terminal.read_result_str(&mut self.sbuf_line)
+    pub(crate) fn read_result_line(&mut self) {
+        self.terminal.read_result_str_alloc(&mut self.sbuf_line);
     }
 
-    pub(crate) fn read_completion_hint(&mut self) -> Result<(), heapless::CapacityError> {
-        self.terminal.read_completion_hint_str(&mut self.sbuf_line)
+    pub(crate) fn read_completion_hint(&mut self) {
+        self.terminal.read_completion_hint_str_alloc(&mut self.sbuf_line);
     }
 
     pub(crate) async fn execute_command(&mut self) {
@@ -52,7 +54,7 @@ impl<'a, T: Output> Env<'a, T> {
 
 #[cfg(test)]
 mod tests {
-    use alloc::rc::Rc;
+    use alloc::{rc::Rc, vec};
     use core::{cell::Cell, future::Future, task::{Context, Poll, Waker}};
 
     #[test]
@@ -83,15 +85,69 @@ mod tests {
                 env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::I)).await,
                 edline::Event::ReqCompletionFirst
             ));
-            env.read_completion_hint().unwrap();
+            env.read_completion_hint();
             assert_eq!(env.line(), "al");
             env.terminal().fulfill_completion("pha").await;
             assert!(matches!(
                 env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::J)).await,
                 edline::Event::Entered
             ));
-            env.read_result_line().unwrap();
+            env.read_result_line();
             assert_eq!(env.line(), "alpha");
+            env.execute_command().await;
+        };
+        let mut future = core::pin::pin!(future);
+        assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
+        assert_eq!(executions.get(), 1);
+    }
+
+    #[test]
+    fn long_utf8_completion_and_command_use_heap_buffer() {
+        const NAME: &str = concat!(
+            "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+            "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+            "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+            "\u{732b}\u{1f63a}"
+        );
+        let mut line_buf = [0; 1024];
+        let mut history_buf = [0; 2048];
+        let mut output_buf = vec![0; 65536];
+        let terminal = edline::with_console(
+            edline::tag::CharAttrMonoColorDeco,
+            &mut line_buf,
+            &mut history_buf,
+            &mut output_buf[..],
+            edline::ConsoleConfig::default(),
+        );
+        let executions = Rc::new(Cell::new(0));
+        let observed = Rc::clone(&executions);
+        let mut commands = crate::Commands::new();
+        commands.add(NAME, "", async move |env| {
+            assert_eq!(env.line(), NAME);
+            observed.set(observed.get() + 1);
+        });
+        let mut env = super::Env::new(terminal, commands);
+        let future = async {
+            env.terminal().begin().await;
+            let hint = NAME.strip_suffix('\u{1f63a}').unwrap();
+            assert!(hint.len() > 128);
+            for character in hint.chars() {
+                env.terminal().process_key(serkey::Key::CookedChar(character)).await;
+            }
+            assert!(matches!(
+                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::I)).await,
+                edline::Event::ReqCompletionFirst
+            ));
+            env.line_mut().push_str("stale");
+            env.read_completion_hint();
+            assert_eq!(env.line(), hint);
+            env.terminal().fulfill_completion("\u{1f63a}").await;
+            assert!(matches!(
+                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::J)).await,
+                edline::Event::Entered
+            ));
+            env.read_result_line();
+            assert_eq!(env.line(), NAME);
             env.execute_command().await;
         };
         let mut future = core::pin::pin!(future);

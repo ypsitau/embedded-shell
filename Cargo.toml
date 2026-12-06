@@ -8,8 +8,8 @@ default-members = ["apps/host-console"]
 
 [workspace.dependencies]
 embedded-shell = { path = "embedded-shell" }
-#edline = { version = "0.1.1" }
-edline = { git = "https://github.com/ypsitau/edline.git" }
+#edline = { version = "0.2.0", features = ["alloc"] }
+edline = { git = "https://github.com/ypsitau/edline.git", features = ["alloc"]}
 serkey = { version = "0.3.1" }
 embedded-keycode = { version = "0.3.1" }
 

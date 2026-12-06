@@ -108,7 +108,7 @@ dependencies = [
 [[package]]
 name = "edline"
 version = "0.2.0"
-source = "git+https://github.com/ypsitau/edline.git#c4c913cd2792d5d545b1cf4a86b3aeff094118e3"
+source = "git+https://github.com/ypsitau/edline.git#d8b881ddb787e571a7f095a8395e1d0d37081b70"
 dependencies = [
  "embedded-graphics",
  "embedded-hal-async",
@@ -448,9 +448,9 @@ dependencies = [
 
 [[package]]
 name = "signal-hook-registry"
-version = "1.4.8"
+version = "1.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
 dependencies = [
  "errno",
  "libc",

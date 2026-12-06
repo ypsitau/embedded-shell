@@ -189,7 +189,7 @@ mod tests {
 
         let mut env = crate::Env::new(terminal, commands);
         assert!(env.commands().get_by_name("missing").is_none());
-        env.line_mut().push_str("count").unwrap();
+        env.line_mut().push_str("count");
         for expected in 1..=2 {
             let mut future = core::pin::pin!(env.execute_command());
             let mut context = Context::from_waker(Waker::noop());
@@ -198,7 +198,7 @@ mod tests {
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
         env.line_mut().clear();
-        env.line_mut().push_str("cancel").unwrap();
+        env.line_mut().push_str("cancel");
         {
             let mut future = core::pin::pin!(env.execute_command());
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));

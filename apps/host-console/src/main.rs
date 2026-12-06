@@ -30,7 +30,7 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config);
-    let mut commands = sh::Commands::<_>::new();
+    let mut commands = sh::Commands::new();
     let mut n = 0;
     commands.add("example", "An example command", async |env| {
         env.print("Example command executed\n").await;
