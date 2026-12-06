@@ -47,9 +47,10 @@ async fn main() -> std::io::Result<()> {
         env.print("List directory contents command executed\n").await;
     });
     commands.add("help", "Dummy: show help", async |env| {
+        let width = env.commands().max_name_len();
         let mut index = 0;
         while let Some(command) = env.commands().get(index) {
-            env.print(format!("{:<10}: {}\n", command.name, command.description).as_str()).await;
+            env.print(format!("{:<width$} {}\n", command.name, command.description).as_str()).await;
             index += 1;
         }
     });

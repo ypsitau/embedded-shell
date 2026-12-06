@@ -15,7 +15,6 @@ pub use env::Env;
 pub async fn task<T: Output>(terminal: Terminal<'_, T>,
     mut key_reader: impl keycode::ReadKey, commands: Commands<T>)
 {
-    let mut sbuf_line: heapless::String<128> = heapless::String::new();
     let mut env = Env::new(terminal, commands);
     env.terminal().begin().await;
     env.terminal().set_prompt("> ");
@@ -26,30 +25,30 @@ pub async fn task<T: Output>(terminal: Terminal<'_, T>,
             if let serkey::Key::CookedCtrl(serkey::Ctrl::C) = key { break; }
             match env.terminal().process_key(key).await {
                 Event::Entered => {
-                    env.terminal().read_result_str(&mut sbuf_line).ok();
-                    env.execute_command(&sbuf_line).await;
+                    env.read_result_line().ok();
+                    env.execute_command().await;
                 }
                 Event::ReqCompletionFirst => {
                     index_command = usize::MAX;
-                    env.terminal().read_completion_hint_str(&mut sbuf_line).ok();
-                    if let Some(command) = env.commands().find_next(&sbuf_line, &mut index_command) {
-                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[sbuf_line.len()..]) {
+                    env.read_completion_hint().ok();
+                    if let Some(command) = env.commands().find_next(env.line(), &mut index_command) {
+                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;
                         }
                     }
                 }
                 Event::ReqCompletionPrev => {
-                    env.terminal().read_completion_hint_str(&mut sbuf_line).ok();
-                    if let Some(command) = env.commands().find_prev(&sbuf_line, &mut index_command) {
-                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[sbuf_line.len()..]) {
+                    env.read_completion_hint().ok();
+                    if let Some(command) = env.commands().find_prev(env.line(), &mut index_command) {
+                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;
                         }
                     }
                 }   
                 Event::ReqCompletionNext => {
-                    env.terminal().read_completion_hint_str(&mut sbuf_line).ok();
-                    if let Some(command) = env.commands().find_next(&sbuf_line, &mut index_command) {
-                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[sbuf_line.len()..]) {
+                    env.read_completion_hint().ok();
+                    if let Some(command) = env.commands().find_next(env.line(), &mut index_command) {
+                        if let Ok(completion) = core::str::from_utf8(&command.name.as_bytes()[env.line().len()..]) {
                             env.terminal().fulfill_completion(&completion).await;
                         }
                     }

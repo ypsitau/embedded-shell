@@ -93,6 +93,11 @@ impl<T: Output> Commands<T> {
         self.commands.is_empty()
     }
 
+    /// Returns the maximum command name length in Unicode scalar values, or 0 if empty.
+    pub fn max_name_len(&self) -> usize {
+        self.commands.iter().map(|command| command.name.chars().count()).max().unwrap_or(0)
+    }
+
     pub fn get(&self, index: usize) -> Option<&Command<T>> {
         self.commands.get(index)
     }
@@ -107,6 +112,9 @@ impl<T: Output> Commands<T> {
         self.commands.get_mut(index).filter(|command| command.name == name)
     }
 
+    /// Searches forward after `index`, wrapping around. On success, updates `index`
+    /// to the matching command's index. Use `usize::MAX` to start at the beginning.
+    /// When no match is found, the resulting index is unspecified.
     pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
@@ -119,6 +127,9 @@ impl<T: Output> Commands<T> {
         None
     }
 
+    /// Searches backward before `index`, wrapping around. On success, updates `index`
+    /// to the matching command's index. Use `usize::MAX` to start at the end.
+    /// When no match is found, the resulting index is unspecified.
     pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
         let len = self.commands.len();
         if len == 0 { return None; }
@@ -178,19 +189,22 @@ mod tests {
 
         let mut env = crate::Env::new(terminal, commands);
         assert!(env.commands().get_by_name("missing").is_none());
+        env.sbuf_line.push_str("count").unwrap();
         for expected in 1..=2 {
-            let mut future = core::pin::pin!(env.execute_command("count"));
+            let mut future = core::pin::pin!(env.execute_command());
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(observed.load(Ordering::SeqCst), expected - 1);
             assert!(matches!(future.as_mut().poll(&mut context), Poll::Ready(())));
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
+        env.sbuf_line.clear();
+        env.sbuf_line.push_str("cancel").unwrap();
         {
-            let mut future = core::pin::pin!(env.execute_command("cancel"));
+            let mut future = core::pin::pin!(env.execute_command());
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));
         }
         {
-            let mut future = core::pin::pin!(env.execute_command("cancel"));
+            let mut future = core::pin::pin!(env.execute_command());
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
         }
         assert_eq!(cancelled.load(Ordering::SeqCst), 2);
@@ -217,6 +231,17 @@ mod tests {
 
         let names: Vec<_, 3> = commands.iter().map(|command| command.name).collect();
         assert_eq!(names.as_slice(), ["alpha", "beta", "zeta"]);
+    }
+
+    #[test]
+    fn max_name_len_counts_characters_and_handles_empty_commands() {
+        let mut commands = Commands::<DummyOutput>::new();
+        assert_eq!(commands.max_name_len(), 0);
+        commands.add("abcd", "", async |_| {});
+        commands.add("a\u{732b}\u{72ac}", "", async |_| {});
+        assert_eq!(commands.max_name_len(), 4);
+        commands.add("\u{732b}\u{72ac}abc", "", async |_| {});
+        assert_eq!(commands.max_name_len(), 5);
     }
 
     #[test]
@@ -263,39 +288,59 @@ mod tests {
             commands.find_next("alp", &mut next_index).map(|command| command.name),
             Some("alpha")
         );
-        assert_eq!(next_index, 1);
+        assert_eq!(next_index, 0);
         assert_eq!(
             commands.find_next("a", &mut next_index).map(|command| command.name),
             Some("alpha")
         );
-        assert_eq!(next_index, 1);
+        assert_eq!(next_index, 0);
         assert_eq!(
             commands.find_next("be", &mut next_index).map(|command| command.name),
             Some("beta")
         );
-        assert_eq!(next_index, 2);
+        assert_eq!(next_index, 1);
 
         let mut prev_index = 0;
         assert_eq!(
             commands.find_prev("gam", &mut prev_index).map(|command| command.name),
             Some("gamma")
         );
-        assert_eq!(prev_index, 1);
+        assert_eq!(prev_index, 2);
         assert_eq!(
             commands.find_prev("b", &mut prev_index).map(|command| command.name),
             Some("beta")
         );
-        assert_eq!(prev_index, 0);
+        assert_eq!(prev_index, 1);
     }
 
     #[test]
-    fn find_next_stops_after_one_cycle_without_a_match() {
+    fn find_next_and_prev_return_none_without_a_match() {
         let mut commands = Commands::<DummyOutput>::new();
         commands.add("alpha", "", async |_| {});
         commands.add("beta", "", async |_| {});
 
         let mut index = 1;
         assert!(commands.find_next("missing", &mut index).is_none());
-        assert_eq!(index, 1);
+        assert!(commands.find_prev("missing", &mut index).is_none());
+    }
+
+    #[test]
+    fn find_next_and_prev_cycle_through_matching_indices() {
+        let mut commands = Commands::<DummyOutput>::new();
+        commands.add("alpha", "", async |_| {});
+        commands.add("alpine", "", async |_| {});
+        commands.add("beta", "", async |_| {});
+
+        let mut index = usize::MAX;
+        for expected in [0, 1, 0] {
+            assert!(commands.find_next("al", &mut index).is_some());
+            assert_eq!(index, expected);
+        }
+
+        index = usize::MAX;
+        for expected in [1, 0, 1] {
+            assert!(commands.find_prev("al", &mut index).is_some());
+            assert_eq!(index, expected);
+        }
     }
 }
