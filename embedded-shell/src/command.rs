@@ -2,48 +2,49 @@ use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::{cell::RefCell, future::Future, pin::Pin};
 use edline::Output;
 
-pub struct Command<T: Output> {
+pub struct Command<T: Output, const NBYTES_LINE: usize> {
     pub name: &'static str,
     pub description: &'static str,
-    execute: Rc<RefCell<dyn CommandExecute<T>>>,
+    execute: Rc<RefCell<dyn CommandExecute<T, NBYTES_LINE>>>,
 }
 
-pub(crate) trait CommandExecute<T: Output> {
+pub(crate) trait CommandExecute<T: Output, const NBYTES_LINE: usize> {
     fn call<'env, 'terminal>(
         &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
+        env: &'env mut crate::Env<'terminal, T, NBYTES_LINE>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>>;
 }
 
-impl<T: Output, F> CommandExecute<T> for F
+impl<T: Output, F, const NBYTES_LINE: usize> CommandExecute<T, NBYTES_LINE> for F
 where
-    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T, NBYTES_LINE>),
 {
     fn call<'env, 'terminal>(
         &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
+        env: &'env mut crate::Env<'terminal, T, NBYTES_LINE>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>> {
         Box::pin(self(env))
     }
 }
 
-impl<T: Output> Command<T> {
-    pub(crate) fn executor(&self) -> Rc<RefCell<dyn CommandExecute<T>>> {
+impl<T: Output, const NBYTES_LINE: usize> Command<T, NBYTES_LINE> {
+    pub(crate) fn executor(&self) -> Rc<RefCell<dyn CommandExecute<T, NBYTES_LINE>>> {
         Rc::clone(&self.execute)
     }
 
     /// Runs the command with the given environment.
-    pub async fn execute(&mut self, env: &mut crate::Env<'_, T>) {
+    pub async fn execute(&mut self, env: &mut crate::Env<'_, T, NBYTES_LINE>) {
         self.execute.borrow_mut().call(env).await;
     }
 }
 
 /// A heap-backed, name-sorted collection of commands with no fixed capacity.
-pub struct Commands<T: Output> {
-    commands: Vec<Command<T>>,
+/// `NBYTES_LINE` is the byte capacity of the environment's line buffer.
+pub struct Commands<T: Output, const NBYTES_LINE: usize> {
+    commands: Vec<Command<T, NBYTES_LINE>>,
 }
 
-impl<T: Output> Commands<T> {
+impl<T: Output, const NBYTES_LINE: usize> Commands<T, NBYTES_LINE> {
     pub fn new() -> Self {
         let mut commands = Vec::new();
         commands.reserve(16); // Reserve some initial capacity to reduce reallocations
@@ -55,7 +56,7 @@ impl<T: Output> Commands<T> {
     /// Adds an async command that may capture and mutate owned `'static` state.
     ///
     /// ```
-    /// let mut commands = embedded_shell::Commands::<edline::DummyOutput>::new();
+    /// let mut commands = embedded_shell::Commands::<edline::DummyOutput, 128>::new();
     /// let mut count = 0;
     /// commands.add("count", "", async move |env| {
     ///     count += 1;
@@ -69,7 +70,7 @@ impl<T: Output> Commands<T> {
         execute: F,
     )
     where
-        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T, NBYTES_LINE>),
     {
         let command = Command {
             name,
@@ -81,7 +82,7 @@ impl<T: Output> Commands<T> {
         self.commands.insert(index, command);
     }
 
-    pub fn iter(&self) -> core::slice::Iter<'_, Command<T>> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Command<T, NBYTES_LINE>> {
         self.commands.iter()
     }
 
@@ -98,16 +99,16 @@ impl<T: Output> Commands<T> {
         self.commands.iter().map(|command| command.name.chars().count()).max().unwrap_or(0)
     }
 
-    pub fn get(&self, index: usize) -> Option<&Command<T>> {
+    pub fn get(&self, index: usize) -> Option<&Command<T, NBYTES_LINE>> {
         self.commands.get(index)
     }
 
-    pub fn get_by_name(&self, name: &str) -> Option<&Command<T>> {
+    pub fn get_by_name(&self, name: &str) -> Option<&Command<T, NBYTES_LINE>> {
         let index = self.commands.partition_point(|command| command.name < name);
         self.commands.get(index).filter(|command| command.name == name)
     }
 
-    pub fn get_by_name_mut(&mut self, name: &str) -> Option<&mut Command<T>> {
+    pub fn get_by_name_mut(&mut self, name: &str) -> Option<&mut Command<T, NBYTES_LINE>> {
         let index = self.commands.partition_point(|command| command.name < name);
         self.commands.get_mut(index).filter(|command| command.name == name)
     }
@@ -115,7 +116,7 @@ impl<T: Output> Commands<T> {
     /// Searches forward after `index`, wrapping around. On success, updates `index`
     /// to the matching command's index. Use `usize::MAX` to start at the beginning.
     /// When no match is found, the resulting index is unspecified.
-    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
+    pub fn find_next(&self, name_part: &str, index: &mut usize) -> Option<&Command<T, NBYTES_LINE>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index != usize::MAX && *index + 1 < len { *index + 1 } else { 0 };
@@ -130,7 +131,7 @@ impl<T: Output> Commands<T> {
     /// Searches backward before `index`, wrapping around. On success, updates `index`
     /// to the matching command's index. Use `usize::MAX` to start at the end.
     /// When no match is found, the resulting index is unspecified.
-    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<T>> {
+    pub fn find_prev(&self, name_part: &str, index: &mut usize) -> Option<&Command<T, NBYTES_LINE>> {
         let len = self.commands.len();
         if len == 0 { return None; }
         *index = if *index == usize::MAX || *index == 0 { len - 1 } else { *index - 1 };
@@ -169,7 +170,7 @@ mod tests {
         let cancelled = Arc::new(AtomicUsize::new(0));
         let cancel_observed = Arc::clone(&cancelled);
         let mut attempts = 0;
-        let mut commands = Commands::<_>::new();
+        let mut commands = Commands::<_, 32>::new();
         commands.add("alpha", "other", async |_| {});
         commands.add("cancel", "", async move |_| {
             attempts += 1;
@@ -189,7 +190,7 @@ mod tests {
 
         let mut env = crate::Env::new(terminal, commands);
         assert!(env.commands().get_by_name("missing").is_none());
-        env.sbuf_line.push_str("count").unwrap();
+        env.line_mut().push_str("count").unwrap();
         for expected in 1..=2 {
             let mut future = core::pin::pin!(env.execute_command());
             let mut context = Context::from_waker(Waker::noop());
@@ -197,8 +198,8 @@ mod tests {
             assert!(matches!(future.as_mut().poll(&mut context), Poll::Ready(())));
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
-        env.sbuf_line.clear();
-        env.sbuf_line.push_str("cancel").unwrap();
+        env.line_mut().clear();
+        env.line_mut().push_str("cancel").unwrap();
         {
             let mut future = core::pin::pin!(env.execute_command());
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));
@@ -215,16 +216,16 @@ mod tests {
 
     #[test]
     fn add_accepts_async_functions() {
-        async fn execute(_env: &mut crate::Env<'_, DummyOutput>) {}
+        async fn execute(_env: &mut crate::Env<'_, DummyOutput, 128>) {}
 
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("plain", "", execute);
         assert!(commands.get_by_name_mut("plain").is_some());
     }
 
     #[test]
     fn add_inserts_commands_in_name_order() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("zeta", "", async |_| {});
         commands.add("alpha", "", async |_| {});
         commands.add("beta", "", async |_| {});
@@ -235,7 +236,7 @@ mod tests {
 
     #[test]
     fn max_name_len_counts_characters_and_handles_empty_commands() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         assert_eq!(commands.max_name_len(), 0);
         commands.add("abcd", "", async |_| {});
         commands.add("a\u{732b}\u{72ac}", "", async |_| {});
@@ -246,7 +247,7 @@ mod tests {
 
     #[test]
     fn commands_grow_beyond_the_previous_fixed_capacity() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         for i in 0..64 {
             let name = if i % 2 == 0 { "zeta" } else { "alpha" };
             commands.add(name, "", async |_| {});
@@ -261,7 +262,7 @@ mod tests {
 
     #[test]
     fn get_by_name_returns_first_match_and_none_for_missing_name() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("alpha", "first", async |_| {});
         commands.add("alpha", "second", async |_| {});
 
@@ -278,7 +279,7 @@ mod tests {
 
     #[test]
     fn find_next_and_prev_wrap_from_the_start_index() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("alpha", "", async |_| {});
         commands.add("beta", "", async |_| {});
         commands.add("gamma", "", async |_| {});
@@ -315,7 +316,7 @@ mod tests {
 
     #[test]
     fn find_next_and_prev_return_none_without_a_match() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("alpha", "", async |_| {});
         commands.add("beta", "", async |_| {});
 
@@ -326,7 +327,7 @@ mod tests {
 
     #[test]
     fn find_next_and_prev_cycle_through_matching_indices() {
-        let mut commands = Commands::<DummyOutput>::new();
+        let mut commands = Commands::<DummyOutput, 128>::new();
         commands.add("alpha", "", async |_| {});
         commands.add("alpine", "", async |_| {});
         commands.add("beta", "", async |_| {});

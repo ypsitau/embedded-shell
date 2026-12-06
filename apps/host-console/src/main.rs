@@ -30,7 +30,7 @@ async fn main() -> std::io::Result<()> {
         STATIC_CELL.init([0u8; BUFSIZE])
     };
     let terminal = edline::with_console(edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config);
-    let mut commands = sh::Commands::<_>::new();
+    let mut commands = sh::Commands::<_, 128>::new();
     let mut n = 0;
     commands.add("example", "An example command", async |env| {
         env.print("Example command executed\n").await;
@@ -72,7 +72,7 @@ async fn main() -> std::io::Result<()> {
     commands.add("exit", "Dummy: exit the shell", async |env| {
         env.print("Exit shell command executed\n").await;
     });
-    sh::task(terminal, key_reader, commands).await;
+    sh::task::<_, 128>(terminal, key_reader, commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {
