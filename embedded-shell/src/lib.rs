@@ -5,7 +5,7 @@ extern crate alloc;
 use edline::{Terminal, Event, Output};
 use embedded_keycode as keycode;
 
-mod command;
+pub mod command;
 pub use command::{Command, Commands};
 
 mod env;

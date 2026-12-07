@@ -1,3 +1,4 @@
+use core::fmt::Write;
 use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::{cell::RefCell, future::Future, pin::Pin};
 use edline::Output;
@@ -141,6 +142,46 @@ impl<T: Output> Commands<T> {
         }
         None
     }
+}
+
+pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
+    let mut n = 0;
+    commands.add("example", "An example command", async |env| {
+        env.print("Example command executed\n").await;
+    });
+    commands.add("print", "print text", async move |env| {
+        n += 1;
+        let mut sbuf = heapless::String::<64>::new();
+        write!(sbuf, "Print command executed {} times\n", n).unwrap();
+        env.print(sbuf.as_str()).await;
+    });
+    commands.add("cd", "change directory", async |env| {
+        env.print("Change directory command executed\n").await;
+    });
+    commands.add("dir", "list directory contents", async |env| {
+        env.print("List directory contents command executed\n").await;
+    });
+    commands.add("help", "show help", async |env| {
+        env.print("Show help command executed\n").await;
+    });
+    commands.add("clear", "clear the screen", async |env| {
+        env.print("Clear screen command executed\n").await;
+    });
+    commands.add("echo", "print arguments", async |env| {
+        env.print("Print arguments command executed\n").await;
+    });
+    commands.add("pwd", "show current directory", async |env| {
+        env.print("Show current directory command executed\n").await;
+    });
+    commands.add("cat", "display a file", async |env| {
+        env.print("Display file command executed\n").await;
+    });
+    commands.add("mkdir", "create a directory", async |env| {
+        env.print("Create directory command executed\n").await;
+    });
+    commands.add("exit", "exit the shell", async |env| {
+        env.print("Exit shell command executed\n").await;
+    });
 }
 
 #[cfg(test)]
