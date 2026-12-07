@@ -7,6 +7,7 @@ mod emb {
     pub use embassy_futures as futures;
     pub use embassy_usb as usb;
 }
+use embedded_shell as sh;
 use core::sync::atomic;
 use defmt::info;
 use static_cell::StaticCell;
@@ -84,13 +85,13 @@ async fn main(_spawner: emb::executor::Spawner) {
             static CELL: StaticCell<[u8; 1024]> = StaticCell::new();
             CELL.init([0; 1024])
         };
-        let config = edline::ConsoleConfig::default();
-        edline::with_console(edline::tag::CharAttrMonoColor,
+        let config = sh::edline::ConsoleConfig::default();
+        sh::edline::with_console(sh::edline::tag::CharAttrMonoColor,
             line_buf, history_buf, cdc_sender, config)
     };
-    let key_reader = serkey::Reader::new(cdc_receiver);
+    let key_reader = sh::serkey::Reader::new(cdc_receiver);
     terminal.set_prompt("> ");
-    let task_edline = edline::simple_task(terminal, key_reader, false);
+    let task_edline = sh::edline::simple_task(terminal, key_reader, false);
     emb::futures::join::join(task_usb, task_edline).await;
 }
 

@@ -21,8 +21,9 @@ mod emb {
     pub use embassy_time as time;
 }
 
-use rp_uart_display::board_rp::{self, prelude::*};
+use rp_sample::board_rp::{self, prelude::*};
 use embedded_graphics as eg;
+use embedded_shell as sh;
 use static_cell::StaticCell;
 
 #[emb::executor::main]
@@ -41,16 +42,16 @@ async fn main(_spawner: emb::executor::Spawner) {
             static CELL: StaticCell<[u8; 1024]> = StaticCell::new();
             CELL.init([0; 1024])
         };
-        let config = edline::GraphicsConfig::default()
+        let config = sh::edline::GraphicsConfig::default()
             .font(&eg::mono_font::ascii::FONT_6X12)
             .text_color(From::from(eg::pixelcolor::Rgb888::new(255, 255, 255)))
             .background_color(From::from(eg::pixelcolor::Rgb888::new(0, 0, 128)))
             .ht_cursor(2);
-        edline::with_graphics(edline::tag::CharAttrMonoColor,
+        sh::edline::with_graphics(sh::edline::tag::CharAttrMonoColor,
             line_buf, history_buf, rollback_buf, board.display, config, emb::time::Delay,
             |display| { display.flush().unwrap() })
     };
-    let key_reader = serkey::Reader::new(board.uart_rx);
+    let key_reader = sh::serkey::Reader::new(board.uart_rx);
     terminal.set_prompt(">");
-    edline::simple_task(terminal, key_reader, false).await;
+    sh::edline::simple_task(terminal, key_reader, false).await;
 }

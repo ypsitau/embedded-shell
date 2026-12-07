@@ -108,7 +108,7 @@ dependencies = [
 [[package]]
 name = "edline"
 version = "0.2.0"
-source = "git+https://github.com/ypsitau/edline.git#d8b881ddb787e571a7f095a8395e1d0d37081b70"
+source = "git+https://github.com/ypsitau/edline.git#8dbc659468efca9e50437a855c9ae296741bae4e"
 dependencies = [
  "embedded-graphics",
  "embedded-hal-async",
@@ -197,9 +197,7 @@ dependencies = [
  "edline",
  "embedded-hal-async",
  "embedded-io-async",
- "embedded-keycode",
  "heapless",
- "serkey",
 ]
 
 [[package]]
@@ -245,13 +243,11 @@ name = "host-console"
 version = "0.1.0"
 dependencies = [
  "crossterm",
- "edline",
  "embedded-io",
  "embedded-io-adapters",
  "embedded-io-async",
  "embedded-shell",
  "heapless",
- "serkey",
  "static_cell",
  "tokio",
  "windows-sys",

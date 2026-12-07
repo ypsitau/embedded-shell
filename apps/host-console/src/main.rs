@@ -28,11 +28,11 @@ async fn main() -> std::io::Result<()> {
             static STATIC_CELL: StaticCell<[u8; BUFSIZE]> = StaticCell::new();
             STATIC_CELL.init([0u8; BUFSIZE])
         };
-        let config = edline::ConsoleConfig::default();
-        edline::with_console(
-            edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config)
+        let config = sh::edline::ConsoleConfig::default();
+        sh::edline::with_console(
+            sh::edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config)
     };
-    let key_reader = serkey::Reader::new(stdin);
+    let key_reader = sh::serkey::Reader::new(stdin);
     let mut commands = sh::Commands::new();
     sh::command::add_dummy_commands(&mut commands);
     sh::task(terminal, key_reader, commands).await;

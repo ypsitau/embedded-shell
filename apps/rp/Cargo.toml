@@ -1,6 +1,6 @@
 [package]
 edition = "2024"
-name = "rp-uart-display"
+name = "rp-sample"
 version = "0.1.0"
 license = "MIT or Apache-2.0"
 
@@ -11,8 +11,7 @@ license = "MIT or Apache-2.0"
 regex = { version = "1.11.0" }
 
 [dependencies]
-edline = { path = "../../edline" }
-serkey = { version = "0.3.1" }
+embedded-shell = { path = "../../embedded-shell" }
 
 defmt = { version = "1" }
 defmt-rtt = { version = "1" }
