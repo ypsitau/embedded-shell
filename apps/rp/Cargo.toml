@@ -20,6 +20,7 @@ heapless = { version = "0.9.3" }
 portable-atomic = { version = "1.5", features = ["critical-section"] } # required for static_cell
 rand_core = { version = "0.9" }
 static_cell = { version = "2" }
+embedded-alloc = { version = "0.6.0" }
 
 embassy-embedded-hal = { version = "0.6.0", features = ["defmt"] }
 embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "executor-interrupt", "defmt"] }

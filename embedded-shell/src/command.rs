@@ -162,7 +162,15 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
         env.print("List directory contents command executed\n").await;
     });
     commands.add("help", "show help", async |env| {
-        env.print("Show help command executed\n").await;
+        env.print("Available commands:\n").await;
+        let mut i = 0;
+        let mut sbuf = heapless::String::<64>::new();
+        while let Some(command) = env.commands().get(i) {
+            sbuf.clear();
+            write!(sbuf, "{} {}\n", command.name, command.description).unwrap();
+            env.print(sbuf.as_str()).await;
+            i += 1;
+        }
     });
     commands.add("clear", "clear the screen", async |env| {
         env.print("Clear screen command executed\n").await;

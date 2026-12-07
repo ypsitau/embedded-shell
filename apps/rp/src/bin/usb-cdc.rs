@@ -18,6 +18,7 @@ struct Board<UsbDriver> {
 
 #[emb::executor::main]
 async fn main(_spawner: emb::executor::Spawner) {
+    rp_sample::init_allocator();
     let board = init_board();
     let mut usb_builder = {
         const VID: u16 = 0xc0de;
@@ -76,7 +77,7 @@ async fn main(_spawner: emb::executor::Spawner) {
     };
     let mut usb_device = usb_builder.build();
     let task_usb = usb_device.run();
-    let mut terminal = {
+    let terminal = {
         let line_buf = {
             static CELL: StaticCell<[u8; 128]> = StaticCell::new();
             CELL.init([0; 128])
@@ -90,8 +91,9 @@ async fn main(_spawner: emb::executor::Spawner) {
             line_buf, history_buf, cdc_sender, config)
     };
     let key_reader = sh::serkey::Reader::new(cdc_receiver);
-    terminal.set_prompt("> ");
-    let task_edline = sh::edline::simple_task(terminal, key_reader, false);
+    let mut commands = sh::Commands::new();
+    sh::command::add_dummy_commands(&mut commands);
+    let task_edline = sh::task(terminal, key_reader, commands);
     emb::futures::join::join(task_usb, task_edline).await;
 }
 

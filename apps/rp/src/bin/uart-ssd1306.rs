@@ -28,8 +28,9 @@ use static_cell::StaticCell;
 
 #[emb::executor::main]
 async fn main(_spawner: emb::executor::Spawner) {
+    rp_sample::init_allocator();
     let board = board_rp::with_ssd1306::<0>(ssd1306::rotation::DisplayRotation::Rotate0);
-    let mut terminal = {
+    let terminal = {
         let line_buf = {
             static CELL: StaticCell<[u8; 128]> = StaticCell::new();
             CELL.init([0; 128])
@@ -52,6 +53,7 @@ async fn main(_spawner: emb::executor::Spawner) {
             |display| { display.flush().unwrap() })
     };
     let key_reader = sh::serkey::Reader::new(board.uart_rx);
-    terminal.set_prompt(">");
-    sh::edline::simple_task(terminal, key_reader, false).await;
+    let mut commands = sh::Commands::new();
+    sh::command::add_dummy_commands(&mut commands);
+    sh::task(terminal, key_reader, commands).await;
 }

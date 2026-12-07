@@ -28,11 +28,12 @@ use static_cell::StaticCell;
 
 #[emb::executor::main]
 async fn main(_spawner: emb::executor::Spawner) {
+    rp_sample::init_allocator();
     use mipidsi::options as opts;
     let board = board_rp::with_mipidsi::<1, _>(mipidsi::models::ST7789, (240, 320),
         opts::Orientation::new().rotate(opts::Rotation::Deg180),
         opts::ColorOrder::Rgb, opts::ColorInversion::Inverted);
-    let mut terminal = {
+    let terminal = {
         let line_buf = {
             static CELL: StaticCell<[u8; 128]> = StaticCell::new();
             CELL.init([0; 128])
@@ -54,6 +55,7 @@ async fn main(_spawner: emb::executor::Spawner) {
             line_buf, history_buf, rollback_buf, board.display, config, emb::time::Delay, |_| {})
     };
     let key_reader = sh::serkey::Reader::new(board.uart_rx);
-    terminal.set_prompt(">");
-    sh::edline::simple_task(terminal, key_reader, false).await;
+    let mut commands = sh::Commands::new();
+    sh::command::add_dummy_commands(&mut commands);
+    sh::task(terminal, key_reader, commands).await;
 }

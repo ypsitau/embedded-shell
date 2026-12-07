@@ -108,7 +108,7 @@ dependencies = [
 [[package]]
 name = "edline"
 version = "0.2.0"
-source = "git+https://github.com/ypsitau/edline.git#8dbc659468efca9e50437a855c9ae296741bae4e"
+source = "git+https://github.com/ypsitau/edline.git#9ecaf962d0e11d7bb1bf6adaf4193ced55d2a664"
 dependencies = [
  "embedded-graphics",
  "embedded-hal-async",
