@@ -148,12 +148,10 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     let mut n = 0;
     commands.add("args", "show command line arguments", async |env| {
         env.print("Command line arguments:\n").await;
-        let mut sbuf = heapless::String::<64>::new();
-        let mut n = 0;
-        for arg in env.args() {
-            write!(sbuf, "arg[{}] {}\n", n, arg).unwrap();
-            env.print(sbuf.as_str()).await;
-            n += 1;
+        let (args, terminal) = env.args_and_terminal();
+        for (n, arg) in args.enumerate() {
+            let output = alloc::format!("arg#{} {}\n", n, arg);
+            terminal.print(&output).await;
         }
     });
     commands.add("example", "An example command", async |env| {

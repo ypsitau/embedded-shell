@@ -41,6 +41,11 @@ impl<'a, T: Output> Env<'a, T> {
         Args::new(&self.sbuf_line)
     }
 
+    /// Borrows the arguments and terminal independently for concurrent use.
+    pub fn args_and_terminal(&mut self) -> (Args<'_>, &mut Terminal<'a, T>) {
+        (Args::new(&self.sbuf_line), &mut self.terminal)
+    }
+
     pub(crate) fn read_result_line(&mut self) {
         self.terminal.read_result_str_alloc(&mut self.sbuf_line);
     }
@@ -52,12 +57,14 @@ impl<'a, T: Output> Env<'a, T> {
 
     pub(crate) async fn execute_command(&mut self) {
         // Keep the callable separate from the borrowed command list during execution.
-        if let Some(execute) = self
-            .commands
-            .get_by_name(&self.sbuf_line)
-            .map(|command| command.executor())
-        {
-            execute.borrow_mut().call(self).await;
+        let (mut args, terminal, commands) = (Args::new(&self.sbuf_line), &mut self.terminal, &self.commands);
+        let command_name = args.next().unwrap_or("");
+        if let Some(command) = commands.get_by_name(command_name) {
+            command.executor().borrow_mut().call(self).await;
+        } else {
+            terminal.print("Command not found: ").await;
+            terminal.print(command_name).await;
+            terminal.print("\n").await;
         }
     }
 
@@ -70,6 +77,32 @@ impl<'a, T: Output> Env<'a, T> {
 mod tests {
     use alloc::{rc::Rc, vec};
     use core::{cell::Cell, future::Future, task::{Context, Poll, Waker}};
+
+    #[test]
+    fn arguments_and_terminal_can_be_used_together() {
+        let mut line_buf = [0; 128];
+        let mut history_buf = [0; 256];
+        let mut output_buf = [0; 4096];
+        let terminal = edline::with_console(
+            edline::tag::CharAttrMonoColorDeco,
+            &mut line_buf,
+            &mut history_buf,
+            &mut output_buf[..],
+            edline::ConsoleConfig::default(),
+        );
+        let mut env = super::Env::new(terminal, crate::Commands::new());
+        env.line_mut().push_str("alpha beta");
+        let future = async {
+            let (mut args, terminal) = env.args_and_terminal();
+            let first = args.next().unwrap();
+            terminal.print(first).await;
+            let second = args.next().unwrap();
+            terminal.print(second).await;
+            assert_eq!(args.next(), None);
+        };
+        let mut future = core::pin::pin!(future);
+        assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
+    }
 
     #[test]
     fn line_buffer_tracks_completion_and_entered_command() {
