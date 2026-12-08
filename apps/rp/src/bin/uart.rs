@@ -11,7 +11,7 @@
 mod emb {
     pub use embassy_executor as executor;
 }
-use embedded_shell as sh;
+use embedded_shell as shell;
 use embedded_io_async as io_async;
 use static_cell::StaticCell;
 
@@ -33,14 +33,14 @@ async fn main(_spawner: emb::executor::Spawner) {
             static CELL: StaticCell<[u8; 1024]> = StaticCell::new();
             CELL.init([0; 1024])
         };
-        let config = sh::edline::ConsoleConfig::default();
-        sh::edline::with_console(sh::edline::tag::CharAttrMonoColorDeco,
+        let config = shell::edline::ConsoleConfig::default();
+        shell::edline::with_console(shell::edline::tag::CharAttrMonoColorDeco,
             line_buf, history_buf, board.uart_tx, config)
     };
-    let key_reader = sh::serkey::Reader::new(board.uart_rx);
-    let mut commands = sh::Commands::new();
-    sh::command::add_dummy_commands(&mut commands);
-    sh::task(terminal, key_reader, commands).await;
+    let key_reader = shell::serkey::Reader::new(board.uart_rx);
+    let mut commands = shell::Commands::new();
+    shell::command::add_dummy_commands(&mut commands);
+    shell::task(terminal, key_reader, commands).await;
 }
 
 //-----------------------------------------------------------------------------

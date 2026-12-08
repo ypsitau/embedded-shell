@@ -1,5 +1,5 @@
 use static_cell::StaticCell;
-use embedded_shell as sh;
+use embedded_shell as shell;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
@@ -28,14 +28,14 @@ async fn main() -> std::io::Result<()> {
             static STATIC_CELL: StaticCell<[u8; BUFSIZE]> = StaticCell::new();
             STATIC_CELL.init([0u8; BUFSIZE])
         };
-        let config = sh::edline::ConsoleConfig::default();
-        sh::edline::with_console(
-            sh::edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config)
+        let config = shell::edline::ConsoleConfig::default();
+        shell::edline::with_console(
+            shell::edline::tag::CharAttrMonoColorDeco, line_buf, history_buf, stdout, config)
     };
-    let key_reader = sh::serkey::Reader::new(stdin);
-    let mut commands = sh::Commands::new();
-    sh::command::add_dummy_commands(&mut commands);
-    sh::task(terminal, key_reader, commands).await;
+    let key_reader = shell::serkey::Reader::new(stdin);
+    let mut commands = shell::Commands::new();
+    shell::command::add_dummy_commands(&mut commands);
+    shell::task(terminal, key_reader, commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {

@@ -10,7 +10,7 @@ pub mod command;
 pub use command::{Command, Commands};
 
 mod env;
-pub use env::Env;
+pub use env::{Args, Env};
 
 mod task;
 pub use task::task;
