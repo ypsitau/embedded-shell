@@ -146,6 +146,16 @@ impl<T: Output> Commands<T> {
 
 pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     let mut n = 0;
+    commands.add("args", "show command line arguments", async |env| {
+        env.print("Command line arguments:\n").await;
+        let mut sbuf = heapless::String::<64>::new();
+        let mut n = 0;
+        for arg in env.args() {
+            write!(sbuf, "arg[{}] {}\n", n, arg).unwrap();
+            env.print(sbuf.as_str()).await;
+            n += 1;
+        }
+    });
     commands.add("example", "An example command", async |env| {
         env.print("Example command executed\n").await;
     });
