@@ -79,17 +79,17 @@ mod tests {
         let mut env = super::Env::new(terminal, commands);
         let future = async {
             env.terminal().begin().await;
-            env.terminal().process_key(serkey::Key::CookedChar('a')).await;
-            env.terminal().process_key(serkey::Key::CookedChar('l')).await;
+            env.terminal().process_key(edline::serkey::Key::CookedChar('a')).await;
+            env.terminal().process_key(edline::serkey::Key::CookedChar('l')).await;
             assert!(matches!(
-                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::I)).await,
+                env.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::I)).await,
                 edline::Event::ReqCompletionFirst
             ));
             env.read_completion_hint();
             assert_eq!(env.line(), "al");
             env.terminal().fulfill_completion("pha").await;
             assert!(matches!(
-                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::J)).await,
+                env.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::J)).await,
                 edline::Event::Entered
             ));
             env.read_result_line();
@@ -132,10 +132,10 @@ mod tests {
             let hint = NAME.strip_suffix('\u{1f63a}').unwrap();
             assert!(hint.len() > 128);
             for character in hint.chars() {
-                env.terminal().process_key(serkey::Key::CookedChar(character)).await;
+                env.terminal().process_key(edline::serkey::Key::CookedChar(character)).await;
             }
             assert!(matches!(
-                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::I)).await,
+                env.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::I)).await,
                 edline::Event::ReqCompletionFirst
             ));
             env.line_mut().push_str("stale");
@@ -143,7 +143,7 @@ mod tests {
             assert_eq!(env.line(), hint);
             env.terminal().fulfill_completion("\u{1f63a}").await;
             assert!(matches!(
-                env.terminal().process_key(serkey::Key::CookedCtrl(serkey::Ctrl::J)).await,
+                env.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::J)).await,
                 edline::Event::Entered
             ));
             env.read_result_line();
