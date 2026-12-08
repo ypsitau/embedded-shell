@@ -103,26 +103,35 @@ mod tests {
     use super::Args;
 
     #[test]
-    fn iterator_splits_whitespace_and_groups_double_quoted_fields() {
-        let line = r#"  echo "hello world" "" tail  "#;
-        let mut args = Args::new(line);
-        assert_eq!(args.next().as_deref(), Some("echo"));
-        assert_eq!(args.next().as_deref(), Some("hello world"));
-        assert_eq!(args.next().as_deref(), Some(""));
-        assert_eq!(args.next().as_deref(), Some("tail"));
-        assert_eq!(args.next(), None);
-        assert_eq!(args.next(), None);
-    }
-
-    #[test]
-    fn iterator_returns_borrowed_fields_and_treats_unclosed_quotes_as_quoted() {
-        let line = r#"first "second third"#;
-        let mut args = Args::new(line);
-        let first = args.next().unwrap();
-        let second = args.next().unwrap();
-
-        assert_eq!(first, "first");
-        assert_eq!(second, "second third");
-        assert_eq!(args.next(), None);
+    fn args_test() {
+        let cases = [
+            (r#"arg1 arg2 "arg 3""#, r#"[arg1] [arg2] [arg 3]"#),
+            (r#"  echo "hello world" "" tail  "#, r#"[echo] [hello world] [] [tail]"#),
+            (r#"first "second third"#, r#"[first] [second third]"#),
+            (r#"unclosed "quote test"#, r#"[unclosed] [quote test]"#),
+            (r#"mixed "quotes" test"#, r#"[mixed] [quotes] [test]"#),
+            (r#"no quotes here"#, r#"[no] [quotes] [here]"#),
+            (r#""  quote  ""#, r#"[  quote  ]"#),
+            (r#"trailing space "#, r#"[trailing] [space]"#),
+            (r#"leading space"#, r#"[leading] [space]"#),
+            (r#""abcdefg"hijkl"#, r#"["abcdefg"hijkl]"#),
+            (r#""abcdefg"hijkl hoge"#, r#"["abcdefg"hijkl] [hoge]"#),
+            (r#""abcdefg"hijkl " hoge  ""#, r#"["abcdefg"hijkl] [ hoge  ]"#),
+            (r#""abcdefg"hijkl " hoge  "AAA"#, r#"["abcdefg"hijkl] [" hoge  "AAA]"#),
+        ];
+        let mut result = heapless::String::<128>::new();
+        for (line, expected) in cases {
+            let mut args = Args::new(line);
+            result.clear();
+            while let Some(arg) = args.next() {
+                if !result.is_empty() {
+                    result.push(' ').unwrap();
+                }
+                result.push('[').unwrap();
+                result.push_str(arg).unwrap();
+                result.push(']').unwrap();
+            }
+            assert_eq!(result, expected);
+        }
     }
 }
