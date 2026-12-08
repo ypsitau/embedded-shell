@@ -150,8 +150,7 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
         env.print("Command line arguments:\n").await;
         let (args, terminal) = env.args_and_terminal();
         for (n, arg) in args.enumerate() {
-            let output = alloc::format!("arg#{} {}\n", n, arg);
-            terminal.print(&output).await;
+            terminal.print(&alloc::format!("arg#{} {}\n", n, arg)).await;
         }
     });
     commands.add("example", "An example command", async |env| {
@@ -171,12 +170,10 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     });
     commands.add("help", "show help", async |env| {
         env.print("Available commands:\n").await;
+        let width = env.commands().max_name_len();
         let mut i = 0;
-        let mut sbuf = heapless::String::<64>::new();
         while let Some(command) = env.commands().get(i) {
-            sbuf.clear();
-            write!(sbuf, "{} {}\n", command.name, command.description).unwrap();
-            env.print(sbuf.as_str()).await;
+            env.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
             i += 1;
         }
     });

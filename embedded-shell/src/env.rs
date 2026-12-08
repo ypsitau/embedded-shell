@@ -57,14 +57,14 @@ impl<'a, T: Output> Env<'a, T> {
 
     pub(crate) async fn execute_command(&mut self) {
         // Keep the callable separate from the borrowed command list during execution.
-        let (mut args, terminal, commands) = (Args::new(&self.sbuf_line), &mut self.terminal, &self.commands);
+        let mut args = Args::new(&self.sbuf_line);
         let command_name = args.next().unwrap_or("");
-        if let Some(command) = commands.get_by_name(command_name) {
+        if let Some(command) = self.commands.get_by_name(command_name) {
             command.executor().borrow_mut().call(self).await;
         } else {
-            terminal.print("Command not found: ").await;
-            terminal.print(command_name).await;
-            terminal.print("\n").await;
+            self.terminal.print("Command not found: ").await;
+            self.terminal.print(command_name).await;
+            self.terminal.print("\n").await;
         }
     }
 
