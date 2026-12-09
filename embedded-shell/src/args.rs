@@ -15,86 +15,51 @@ impl<'a> Iterator for Args<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         #[derive(Clone, Copy)]
         enum State {
-            Unquoted,
+            Normal,
             Quoted,
-            AfterQuoted,
+            DblQuoted,
         }
         let line = self.line;
-        let mut state = State::Unquoted;
-        let mut pick_outer = false;
-        let mut ibyte_start_outer = 0;
+        let mut state = State::Normal;
         while self.ibyte_cur < line.len() {
             let ch = line[self.ibyte_cur..].chars().next().unwrap();
-            if ch == '"' {
-                state = State::Quoted;
-                ibyte_start_outer = self.ibyte_cur;
-                self.ibyte_cur += ch.len_utf8();
-                break;
-            }
-            if !ch.is_whitespace() {
-                break;
-            }
+            if !ch.is_whitespace() { break; }
             self.ibyte_cur += ch.len_utf8();
         }
-        if self.ibyte_cur == line.len() {
-            return None;
-        }
-        let ibyte_start_inner = self.ibyte_cur;
-        let mut ibyte_quote_end = 0;
+        if self.ibyte_cur == line.len() { return None; }
+        let ibyte_start = self.ibyte_cur;
         while self.ibyte_cur < line.len() {
             let ch = line[self.ibyte_cur..].chars().next().unwrap();
             let ibyte_next = self.ibyte_cur + ch.len_utf8();
             match state {
-                State::Unquoted => match ch {
-                    '"' => {
+                State::Normal => match ch {
+                    '\'' => {
                         state = State::Quoted;
                     }
+                    '"' => {
+                        state = State::DblQuoted;
+                    }
                     ch if ch.is_whitespace() => {
-                        let rtn = if pick_outer {
-                            &line[ibyte_start_outer..self.ibyte_cur]
-                        } else {
-                            &line[ibyte_start_inner..self.ibyte_cur]
-                        };
+                        let rtn = &line[ibyte_start..self.ibyte_cur];
                         self.ibyte_cur = ibyte_next;
                         return Some(rtn);
                     }
                     _ => {}
                 },
                 State::Quoted => {
-                    if ch == '"' {
-                        ibyte_quote_end = self.ibyte_cur;
-                        state = State::AfterQuoted;
+                    if ch == '\'' {
+                        state = State::Normal;
                     }
                 }
-                State::AfterQuoted => match ch {
-                    ch if ch.is_whitespace() => {
-                        let rtn = if pick_outer {
-                            &line[ibyte_start_outer..self.ibyte_cur]
-                        } else {
-                            &line[ibyte_start_inner..ibyte_quote_end]
-                        };
-                        self.ibyte_cur = ibyte_next;
-                        return Some(rtn);
+                State::DblQuoted => {
+                    if ch == '"' {
+                        state = State::Normal;
                     }
-                    _ => {
-                        pick_outer = true;
-                    }
-                },
+                }
             }
             self.ibyte_cur = ibyte_next;
         }
-        match state {
-            State::AfterQuoted => {
-                let rtn = if pick_outer {
-                    &line[ibyte_start_outer..self.ibyte_cur]
-                } else {
-                    &line[ibyte_start_inner..ibyte_quote_end]
-                };
-                return Some(rtn);
-            }
-            _ => {}
-        }
-        Some(&line[ibyte_start_inner..self.ibyte_cur])
+        Some(&line[ibyte_start..self.ibyte_cur])
     }
 }
 
@@ -105,18 +70,18 @@ mod tests {
     #[test]
     fn args_test() {
         let cases = [
-            (r#"arg1 arg2 "arg 3""#, r#"[arg1] [arg2] [arg 3]"#),
-            (r#"  echo "hello world" "" tail  "#, r#"[echo] [hello world] [] [tail]"#),
-            (r#"first "second third"#, r#"[first] [second third]"#),
-            (r#"unclosed "quote test"#, r#"[unclosed] [quote test]"#),
-            (r#"mixed "quotes" test"#, r#"[mixed] [quotes] [test]"#),
+            (r#"arg1 arg2 "arg 3""#, r#"[arg1] [arg2] ["arg 3"]"#),
+            (r#"  echo "hello world" "" tail  "#, r#"[echo] ["hello world"] [""] [tail]"#),
+            (r#"first "second third"#, r#"[first] ["second third]"#),
+            (r#"unclosed "quote test"#, r#"[unclosed] ["quote test]"#),
+            (r#"mixed "quotes" test"#, r#"[mixed] ["quotes"] [test]"#),
             (r#"no quotes here"#, r#"[no] [quotes] [here]"#),
-            (r#""  quote  ""#, r#"[  quote  ]"#),
+            (r#""  quote  ""#, r#"["  quote  "]"#),
             (r#"trailing space "#, r#"[trailing] [space]"#),
             (r#"leading space"#, r#"[leading] [space]"#),
             (r#""abcdefg"hijkl"#, r#"["abcdefg"hijkl]"#),
             (r#""abcdefg"hijkl hoge"#, r#"["abcdefg"hijkl] [hoge]"#),
-            (r#""abcdefg"hijkl " hoge  ""#, r#"["abcdefg"hijkl] [ hoge  ]"#),
+            (r#""abcdefg"hijkl " hoge  ""#, r#"["abcdefg"hijkl] [" hoge  "]"#),
             (r#""abcdefg"hijkl " hoge  "AAA"#, r#"["abcdefg"hijkl] [" hoge  "AAA]"#),
         ];
         let mut result = heapless::String::<128>::new();
