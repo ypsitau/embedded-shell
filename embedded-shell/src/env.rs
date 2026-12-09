@@ -41,22 +41,36 @@ impl<'a, T: Output> Env<'a, T> {
         Args::new(&self.sbuf_line)
     }
 
-    /// Borrows the arguments and terminal independently for concurrent use.
     pub fn args_and_terminal(&mut self) -> (Args<'_>, &mut Terminal<'a, T>) {
         (Args::new(&self.sbuf_line), &mut self.terminal)
     }
 
-    pub(crate) fn read_result_line(&mut self) {
-        self.terminal.read_result_str_alloc(&mut self.sbuf_line);
+    pub(crate) fn read_completion_hint(&mut self) {
+        self.terminal.read_completion_hint_str_alloc(&mut self.sbuf_line);
     }
 
-    pub(crate) fn read_completion_hint(&mut self) {
-        self.terminal
-            .read_completion_hint_str_alloc(&mut self.sbuf_line);
+    pub async fn req_completion_next(&mut self, index_command: &mut usize) {
+        self.read_completion_hint();
+        if let Some(command) = self.commands().find_next(self.line(), index_command) {
+            if let Ok(completion) =
+                core::str::from_utf8(&command.name.as_bytes()[self.line().len()..]) {
+                self.terminal().fulfill_completion(completion).await;
+            }
+        }
+    }
+
+    pub async fn req_completion_prev(&mut self, index_command: &mut usize) {
+        self.read_completion_hint();
+        if let Some(command) = self.commands().find_prev(self.line(), index_command) {
+            if let Ok(completion) =
+                core::str::from_utf8(&command.name.as_bytes()[self.line().len()..]) {
+                self.terminal().fulfill_completion(completion).await;
+            }
+        }
     }
 
     pub(crate) async fn execute_command(&mut self) {
-        // Keep the callable separate from the borrowed command list during execution.
+        self.terminal.read_result_str_alloc(&mut self.sbuf_line);
         let mut args = Args::new(&self.sbuf_line);
         let command_name = args.next().unwrap_or("");
         if let Some(command) = self.commands.get_by_name(command_name) {

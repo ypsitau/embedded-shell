@@ -63,10 +63,12 @@ impl<'a> Iterator for Args<'a> {
     }
 }
 
+#[allow(dead_code)]
 pub fn is_quoted(s: &str) -> bool {
     matches!(s.chars().next(), Some('"') | Some('\''))
 }
 
+#[allow(dead_code)]
 pub fn unquote(s: &str) -> &str {
     for quote in ['"', '\''] {
         if let Some(inner) = s.strip_prefix(quote).and_then(|s| s.strip_suffix(quote)) {
