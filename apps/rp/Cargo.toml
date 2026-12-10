@@ -11,7 +11,7 @@ license = "MIT or Apache-2.0"
 regex = { version = "1.11.0" }
 
 [dependencies]
-embedded-shell = { path = "../../embedded-shell" }
+embedded-shell = { path = "../../embedded-shell", features = ["dummy_commands"] }
 
 defmt = { version = "1" }
 defmt-rtt = { version = "1" }

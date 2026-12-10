@@ -45,8 +45,17 @@ impl<'a, T: Output> Env<'a, T> {
         (Args::new(&self.sbuf_line), &mut self.terminal)
     }
 
+    pub(crate) fn read_result_line(&mut self) {
+        self.terminal.read_result_str_alloc(&mut self.sbuf_line);
+    }
+
     pub(crate) fn read_completion_hint(&mut self) {
         self.terminal.read_completion_hint_str_alloc(&mut self.sbuf_line);
+    }
+
+    pub async fn req_completion_first(&mut self, index_command: &mut usize) {
+        *index_command = usize::MAX;
+        self.req_completion_next(index_command).await;
     }
 
     pub async fn req_completion_next(&mut self, index_command: &mut usize) {
@@ -70,7 +79,7 @@ impl<'a, T: Output> Env<'a, T> {
     }
 
     pub(crate) async fn execute_command(&mut self) {
-        self.terminal.read_result_str_alloc(&mut self.sbuf_line);
+        self.read_result_line();
         let mut args = Args::new(&self.sbuf_line);
         let command_name = args.next().unwrap_or("");
         if let Some(command) = self.commands.get_by_name(command_name) {

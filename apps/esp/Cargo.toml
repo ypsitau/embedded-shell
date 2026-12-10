@@ -36,7 +36,7 @@ esp-hal = { version = "~1.1.0", features = ["log-04", "unstable", "esp32"] }
 esp-println = { version = "0.17.0", features = ["log-04", "esp32"] }
 esp-rtos = { version = "0.3.0", features = ["embassy", "log-04", "esp32"] }
 
-embedded-shell = { path = "../../embedded-shell" }
+embedded-shell = { path = "../../embedded-shell", features = ["dummy_commands"] }
 
 [profile.dev]
 opt-level = "s"

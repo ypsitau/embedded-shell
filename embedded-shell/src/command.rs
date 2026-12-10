@@ -1,4 +1,3 @@
-use core::fmt::Write;
 use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::{cell::RefCell, future::Future, pin::Pin};
 use edline::Output;
@@ -144,7 +143,9 @@ impl<T: Output> Commands<T> {
     }
 }
 
+#[cfg(feature = "dummy_commands")]
 pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
+    use core::fmt::Write;
     let mut n = 0;
     commands.add("args", "show command line arguments", async |env| {
         env.print("Command line arguments:\n").await;

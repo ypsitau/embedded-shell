@@ -14,3 +14,6 @@ edline = { workspace = true }
 embedded-hal-async = { workspace = true }
 embedded-io-async = { workspace = true }
 heapless = { workspace = true }
+
+[features]
+dummy_commands = []

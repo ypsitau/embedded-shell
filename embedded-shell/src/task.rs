@@ -21,8 +21,7 @@ pub async fn task<T: edline::Output>(
                     env.execute_command().await;
                 }
                 edline::Event::ReqCompletionFirst => {
-                    index_command = usize::MAX;
-                    env.req_completion_next(&mut index_command).await;
+                    env.req_completion_first(&mut index_command).await;
                 }
                 edline::Event::ReqCompletionPrev => {
                     env.req_completion_prev(&mut index_command).await;

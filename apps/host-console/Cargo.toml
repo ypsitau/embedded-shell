@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-embedded-shell = { workspace = true }
+embedded-shell = { workspace = true, features = ["dummy_commands"] }
 
 crossterm = { version = "0.29.0" }
 static_cell = { version = "2.1.1" }
