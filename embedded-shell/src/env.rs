@@ -45,6 +45,10 @@ impl<'a, T: Output> Env<'a, T> {
         (Args::new(&self.sbuf_line), &mut self.terminal)
     }
 
+    pub fn commands_and_terminal(&mut self) -> (&crate::Commands<T>, &mut Terminal<'a, T>) {
+        (&self.commands, &mut self.terminal)
+    }
+
     pub(crate) fn read_result_line(&mut self) {
         self.terminal.read_result_str_alloc(&mut self.sbuf_line);
     }

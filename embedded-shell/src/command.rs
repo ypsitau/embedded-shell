@@ -157,10 +157,16 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     commands.add("example", "An example command", async |env| {
         env.print("Example command executed\n").await;
     });
-    commands.add("print", "print text", async move |env| {
+    commands.add("closure", "count up captured variable in closure", async move |env| {
         n += 1;
         let mut sbuf = heapless::String::<64>::new();
-        write!(sbuf, "Print command executed {} times\n", n).unwrap();
+        write!(sbuf, "closure command executed {} times\n", n).unwrap();
+        env.print(sbuf.as_str()).await;
+    });
+    commands.add("closure-another", "count up captured variable in closure", async move |env| {
+        n += 1;
+        let mut sbuf = heapless::String::<64>::new();
+        write!(sbuf, "closure-another command executed {} times\n", n).unwrap();
         env.print(sbuf.as_str()).await;
     });
     commands.add("cd", "change directory", async |env| {
@@ -171,11 +177,10 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     });
     commands.add("help", "show help", async |env| {
         env.print("Available commands:\n").await;
-        let width = env.commands().max_name_len();
-        let mut i = 0;
-        while let Some(command) = env.commands().get(i) {
-            env.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
-            i += 1;
+        let (commands, terminal) = env.commands_and_terminal();
+        let width = commands.max_name_len();
+        for command in commands.iter() {
+            terminal.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
         }
     });
     commands.add("clear", "clear the screen", async |env| {
