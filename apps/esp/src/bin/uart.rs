@@ -33,7 +33,8 @@ async fn main(_spawner: emb::executor::Spawner) {
     let key_reader = shell::serkey::Reader::new(board.uart_rx);
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
-    shell::task(terminal, key_reader, commands).await;
+    let mut shell = shell::Shell::new(terminal, commands);
+    shell.task(key_reader).await;
 }
 
 //-----------------------------------------------------------------------------

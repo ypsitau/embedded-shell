@@ -93,7 +93,8 @@ async fn main(_spawner: emb::executor::Spawner) {
     let key_reader = shell::serkey::Reader::new(cdc_receiver);
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
-    let task_edline = shell::task(terminal, key_reader, commands);
+    let mut shell = shell::Shell::new(terminal, commands);
+    let task_edline = shell.task(key_reader);
     emb::futures::join::join(task_usb, task_edline).await;
 }
 
