@@ -1,5 +1,6 @@
 use crate::{Commands, Env, Shell, keycode, serkey};
 
+/*
 /// Runs the shell, taking ownership of its command list.
 pub async fn task<T: edline::Output>(
     terminal: edline::Terminal<'_, T>,
@@ -34,3 +35,4 @@ pub async fn task<T: edline::Output>(
         }
     }
 }
+*/

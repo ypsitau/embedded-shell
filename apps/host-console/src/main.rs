@@ -53,7 +53,8 @@ async fn main() -> std::io::Result<()> {
         //_env.print(format!("file_name: {}\n", _args.file_name).as_str()).await;
         //_env.print(format!("args: {:?}\n", _args.args).as_str()).await;
     });
-    shell::task(terminal, key_reader, commands).await;
+    let mut shell = shell::Shell::new(terminal, commands);
+    shell.task(key_reader).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {
