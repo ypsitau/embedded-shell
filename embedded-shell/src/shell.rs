@@ -98,9 +98,10 @@ impl<'a, T: Output> Shell<'a, T> {
         if let Some(command) = self.context.commands().get_by_name(command_name) {
             command.executor().borrow_mut().call(&mut self.context, Args::new(&self.sbuf_line)).await;
         } else {
-            self.context.terminal().print("Command not found: ").await;
-            self.context.terminal().print(command_name).await;
-            self.context.terminal().print("\n").await;
+            let terminal = self.context.terminal();
+            terminal.print("Command not found: ").await;
+            terminal.print(command_name).await;
+            terminal.print("\n").await;
         }
     }
 }
