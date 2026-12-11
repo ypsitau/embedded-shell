@@ -9,23 +9,23 @@ pub struct Command<T: Output> {
 }
 
 pub(crate) trait CommandExecute<T: Output> {
-    fn call<'env, 'terminal>(
-        &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
-        args: crate::Args<'env>,
-    ) -> Pin<Box<dyn Future<Output = ()> + 'env>>;
+    fn call<'context, 'terminal>(
+        &'context mut self,
+        context: &'context mut crate::Context<'terminal, T>,
+        args: crate::Args<'context>,
+    ) -> Pin<Box<dyn Future<Output = ()> + 'context>>;
 }
 
 impl<T: Output, F> CommandExecute<T> for F
 where
-    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>, crate::Args<'env>),
+    F: for<'context, 'terminal> AsyncFnMut(&'context mut crate::Context<'terminal, T>, crate::Args<'context>),
 {
-    fn call<'env, 'terminal>(
-        &'env mut self,
-        env: &'env mut crate::Env<'terminal, T>,
-        args: crate::Args<'env>,
-    ) -> Pin<Box<dyn Future<Output = ()> + 'env>> {
-        Box::pin(self(env, args))
+    fn call<'context, 'terminal>(
+        &'context mut self,
+        context: &'context mut crate::Context<'terminal, T>,
+        args: crate::Args<'context>,
+    ) -> Pin<Box<dyn Future<Output = ()> + 'context>> {
+        Box::pin(self(context, args))
     }
 }
 
@@ -34,9 +34,9 @@ impl<T: Output> Command<T> {
         Rc::clone(&self.execute)
     }
 
-    /// Runs the command with the given environment and command-line arguments.
-    pub async fn execute(&mut self, env: &mut crate::Env<'_, T>, args: crate::Args<'_>) {
-        self.execute.borrow_mut().call(env, args).await;
+    /// Runs the command with the given context and command-line arguments.
+    pub async fn execute(&mut self, context: &mut crate::Context<'_, T>, args: crate::Args<'_>) {
+        self.execute.borrow_mut().call(context, args).await;
     }
 }
 
@@ -60,9 +60,9 @@ impl<T: Output> Commands<T> {
     /// ```
     /// let mut commands = embedded_shell::Commands::<edline::DummyOutput>::new();
     /// let mut count = 0;
-    /// commands.add("count", "", async move |env, _args| {
+    /// commands.add("count", "", async move |context, _args| {
     ///     count += 1;
-    ///     env.print(&format!("Count: {count}\n")).await;
+    ///     context.print(&format!("Count: {count}\n")).await;
     /// });
     /// ```
     pub fn add<F>(
@@ -72,7 +72,7 @@ impl<T: Output> Commands<T> {
         execute: F,
     )
     where
-        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>, crate::Args<'env>),
+        F: 'static + for<'context, 'terminal> AsyncFnMut(&'context mut crate::Context<'terminal, T>, crate::Args<'context>),
     {
         let command = Command {
             name,
@@ -150,58 +150,58 @@ impl<T: Output> Commands<T> {
 pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     use core::fmt::Write;
     let mut n = 0;
-    commands.add("args", "show command line arguments", async |env, args| {
-        env.print("Command line arguments:\n").await;
+    commands.add("args", "show command line arguments", async |context, args| {
+        context.print("Command line arguments:\n").await;
         for (n, arg) in args.enumerate() {
-            env.print(&alloc::format!("arg#{} {}\n", n, arg)).await;
+            context.print(&alloc::format!("arg#{} {}\n", n, arg)).await;
         }
     });
-    commands.add("example", "An example command", async |env, _args| {
-        env.print("Example command executed\n").await;
+    commands.add("example", "An example command", async |context, _args| {
+        context.print("Example command executed\n").await;
     });
-    commands.add("closure", "count up captured variable in closure", async move |env, _args| {
+    commands.add("closure", "count up captured variable in closure", async move |context, _args| {
         n += 1;
         let mut sbuf = heapless::String::<64>::new();
         write!(sbuf, "closure command executed {} times\n", n).unwrap();
-        env.print(sbuf.as_str()).await;
+        context.print(sbuf.as_str()).await;
     });
-    commands.add("closure-another", "count up captured variable in closure", async move |env, _args| {
+    commands.add("closure-another", "count up captured variable in closure", async move |context, _args| {
         n += 1;
         let mut sbuf = heapless::String::<64>::new();
         write!(sbuf, "closure-another command executed {} times\n", n).unwrap();
-        env.print(sbuf.as_str()).await;
+        context.print(sbuf.as_str()).await;
     });
-    commands.add("cd", "change directory", async |env, _args| {
-        env.print("Change directory command executed\n").await;
+    commands.add("cd", "change directory", async |context, _args| {
+        context.print("Change directory command executed\n").await;
     });
-    commands.add("dir", "list directory contents", async |env, _args| {
-        env.print("List directory contents command executed\n").await;
+    commands.add("dir", "list directory contents", async |context, _args| {
+        context.print("List directory contents command executed\n").await;
     });
-    commands.add("help", "show help", async |env, _args| {
-        env.print("Available commands:\n").await;
-        let (commands, terminal) = env.commands_and_terminal();
+    commands.add("help", "show help", async |context, _args| {
+        context.print("Available commands:\n").await;
+        let (commands, terminal) = context.commands_and_terminal();
         let width = commands.max_name_len();
         for command in commands.iter() {
             terminal.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
         }
     });
-    commands.add("clear", "clear the screen", async |env, _args| {
-        env.print("Clear screen command executed\n").await;
+    commands.add("clear", "clear the screen", async |context, _args| {
+        context.print("Clear screen command executed\n").await;
     });
-    commands.add("echo", "print arguments", async |env, _args| {
-        env.print("Print arguments command executed\n").await;
+    commands.add("echo", "print arguments", async |context, _args| {
+        context.print("Print arguments command executed\n").await;
     });
-    commands.add("pwd", "show current directory", async |env, _args| {
-        env.print("Show current directory command executed\n").await;
+    commands.add("pwd", "show current directory", async |context, _args| {
+        context.print("Show current directory command executed\n").await;
     });
-    commands.add("cat", "display a file", async |env, _args| {
-        env.print("Display file command executed\n").await;
+    commands.add("cat", "display a file", async |context, _args| {
+        context.print("Display file command executed\n").await;
     });
-    commands.add("mkdir", "create a directory", async |env, _args| {
-        env.print("Create directory command executed\n").await;
+    commands.add("mkdir", "create a directory", async |context, _args| {
+        context.print("Create directory command executed\n").await;
     });
-    commands.add("exit", "exit the shell", async |env, _args| {
-        env.print("Exit shell command executed\n").await;
+    commands.add("exit", "exit the shell", async |context, _args| {
+        context.print("Exit shell command executed\n").await;
     });
 }
 
@@ -240,37 +240,37 @@ mod tests {
                 core::future::pending::<()>().await;
             }
         });
-        commands.add("count", "", async move |env, _args| {
-            assert_eq!(env.commands().len(), 3);
-            assert_eq!(env.commands().get_by_name("count").unwrap().name, "count");
-            assert_eq!(env.commands().get_by_name("alpha").unwrap().description, "other");
-            env.print("count\n").await;
+        commands.add("count", "", async move |context, _args| {
+            assert_eq!(context.commands().len(), 3);
+            assert_eq!(context.commands().get_by_name("count").unwrap().name, "count");
+            assert_eq!(context.commands().get_by_name("alpha").unwrap().description, "other");
+            context.print("count\n").await;
             count += 1;
             captured.store(count, Ordering::SeqCst);
         });
 
-        let mut env = crate::Env::new(terminal, commands);
-        assert!(env.commands().get_by_name("missing").is_none());
-        let count_command = env.commands().get_by_name("count").unwrap().executor();
+        let mut context = crate::Context::new(terminal, commands);
+        assert!(context.commands().get_by_name("missing").is_none());
+        let count_command = context.commands().get_by_name("count").unwrap().executor();
         for expected in 1..=2 {
             let mut future = core::pin::pin!(async {
-                count_command.borrow_mut().call(&mut env, crate::Args::new("count")).await;
+                count_command.borrow_mut().call(&mut context, crate::Args::new("count")).await;
             });
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(observed.load(Ordering::SeqCst), expected - 1);
             assert!(matches!(future.as_mut().poll(&mut context), Poll::Ready(())));
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
-        let cancel_command = env.commands().get_by_name("cancel").unwrap().executor();
+        let cancel_command = context.commands().get_by_name("cancel").unwrap().executor();
         {
             let mut future = core::pin::pin!(async {
-                cancel_command.borrow_mut().call(&mut env, crate::Args::new("cancel")).await;
+                cancel_command.borrow_mut().call(&mut context, crate::Args::new("cancel")).await;
             });
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));
         }
         {
             let mut future = core::pin::pin!(async {
-                cancel_command.borrow_mut().call(&mut env, crate::Args::new("cancel")).await;
+                cancel_command.borrow_mut().call(&mut context, crate::Args::new("cancel")).await;
             });
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
         }
@@ -278,13 +278,13 @@ mod tests {
         assert_eq!(Arc::strong_count(&observed), 2);
         drop(count_command);
         drop(cancel_command);
-        drop(env);
+        drop(context);
         assert_eq!(Arc::strong_count(&observed), 1);
     }
 
     #[test]
     fn add_accepts_async_functions() {
-        async fn execute(_env: &mut crate::Env<'_, DummyOutput>, _args: crate::Args<'_>) {}
+        async fn execute(_context: &mut crate::Context<'_, DummyOutput>, _args: crate::Args<'_>) {}
 
         let mut commands = Commands::<DummyOutput>::new();
         commands.add("plain", "", execute);

@@ -12,8 +12,8 @@ pub use args::Args;
 pub mod command;
 pub use command::{Command, Commands};
 
-mod env;
-pub use env::Env;
+mod context;
+pub use context::Context;
 
 mod shell;
 pub use shell::Shell;

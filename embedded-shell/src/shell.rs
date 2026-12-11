@@ -1,32 +1,32 @@
-use crate::{Args, Env};
+use crate::{Args, Context};
 use crate::{Commands, keycode, serkey};
 use edline::Output;
 
-/// Owns the environment and the line buffer used for completion and execution.
+/// Owns the context and the line buffer used for completion and execution.
 pub struct Shell<'a, T: Output> {
-    env: Env<'a, T>,
+    context: Context<'a, T>,
     sbuf_line: alloc::string::String,
 }
 
 impl<'a, T: Output> Shell<'a, T> {
     pub fn new(terminal: edline::Terminal<'a, T>, commands: Commands<T>) -> Self {
         Self {
-            env: Env::new(terminal, commands),
+            context: Context::new(terminal, commands),
             sbuf_line: alloc::string::String::with_capacity(128),
         }
     }
 
     pub async fn task(&mut self, mut key_reader: impl keycode::ReadKey) {
-        self.env.terminal().begin().await;
-        self.env.terminal().set_prompt("> ");
+        self.context.terminal().begin().await;
+        self.context.terminal().set_prompt("> ");
         let mut index_command = usize::MAX;
         loop {
-            let key = self.env.terminal().read_key(&mut key_reader).await;
+            let key = self.context.terminal().read_key(&mut key_reader).await;
             if let Ok(key) = key {
                 if let serkey::Key::CookedCtrl(serkey::Ctrl::C) = key {
                     break;
                 }
-                match self.env.terminal().process_key(key).await {
+                match self.context.terminal().process_key(key).await {
                     edline::Event::Entered => {
                         self.execute_command().await;
                     }
@@ -59,11 +59,11 @@ impl<'a, T: Output> Shell<'a, T> {
     }
 
     pub(crate) fn read_result_line(&mut self) {
-        self.env.terminal().read_result_str_alloc(&mut self.sbuf_line);
+        self.context.terminal().read_result_str_alloc(&mut self.sbuf_line);
     }
 
     pub(crate) fn read_completion_hint(&mut self) {
-        self.env.terminal().read_completion_hint_str_alloc(&mut self.sbuf_line);
+        self.context.terminal().read_completion_hint_str_alloc(&mut self.sbuf_line);
     }
 
     pub async fn req_completion_first(&mut self, index_command: &mut usize) {
@@ -73,20 +73,20 @@ impl<'a, T: Output> Shell<'a, T> {
 
     pub async fn req_completion_next(&mut self, index_command: &mut usize) {
         self.read_completion_hint();
-        if let Some(command) = self.env.commands().find_next(&self.sbuf_line, index_command) {
+        if let Some(command) = self.context.commands().find_next(&self.sbuf_line, index_command) {
             if let Ok(completion) =
                 core::str::from_utf8(&command.name.as_bytes()[self.sbuf_line.len()..]) {
-                self.env.terminal().fulfill_completion(completion).await;
+                self.context.terminal().fulfill_completion(completion).await;
             }
         }
     }
 
     pub async fn req_completion_prev(&mut self, index_command: &mut usize) {
         self.read_completion_hint();
-        if let Some(command) = self.env.commands().find_prev(&self.sbuf_line, index_command) {
+        if let Some(command) = self.context.commands().find_prev(&self.sbuf_line, index_command) {
             if let Ok(completion) =
                 core::str::from_utf8(&command.name.as_bytes()[self.sbuf_line.len()..]) {
-                self.env.terminal().fulfill_completion(completion).await;
+                self.context.terminal().fulfill_completion(completion).await;
             }
         }
     }
@@ -95,12 +95,12 @@ impl<'a, T: Output> Shell<'a, T> {
         self.read_result_line();
         let mut args = Args::new(&self.sbuf_line);
         let command_name = args.next().unwrap_or("");
-        if let Some(command) = self.env.commands().get_by_name(command_name) {
-            command.executor().borrow_mut().call(&mut self.env, Args::new(&self.sbuf_line)).await;
+        if let Some(command) = self.context.commands().get_by_name(command_name) {
+            command.executor().borrow_mut().call(&mut self.context, Args::new(&self.sbuf_line)).await;
         } else {
-            self.env.terminal().print("Command not found: ").await;
-            self.env.terminal().print(command_name).await;
-            self.env.terminal().print("\n").await;
+            self.context.terminal().print("Command not found: ").await;
+            self.context.terminal().print(command_name).await;
+            self.context.terminal().print("\n").await;
         }
     }
 }
@@ -132,10 +132,10 @@ mod tests {
         let executions = Rc::new(Cell::new(0));
         let observed = Rc::clone(&executions);
         let mut commands = crate::Commands::new();
-        commands.add(NAME, "", async move |env, mut args| {
-            assert_eq!(env.commands().get_by_name(NAME).unwrap().name, NAME);
+        commands.add(NAME, "", async move |context, mut args| {
+            assert_eq!(context.commands().get_by_name(NAME).unwrap().name, NAME);
             assert_eq!(args.next(), Some(NAME));
-            env.print("executed\n").await;
+            context.print("executed\n").await;
             assert_eq!(args.next(), Some("\"hello world\""));
             assert_eq!(args.next(), Some("\u{732b}"));
             assert_eq!(args.next(), None);
@@ -143,14 +143,14 @@ mod tests {
         });
         let mut shell = Shell::new(terminal, commands);
         let future = async {
-            shell.env().terminal().begin().await;
+            shell.context.terminal().begin().await;
             let hint = NAME.strip_suffix('\u{1f63a}').unwrap();
             assert!(hint.len() > 128);
             for character in hint.chars() {
-                shell.env().terminal().process_key(edline::serkey::Key::CookedChar(character)).await;
+                shell.context.terminal().process_key(edline::serkey::Key::CookedChar(character)).await;
             }
             assert!(matches!(
-                shell.env().terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::I)).await,
+                shell.context.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::I)).await,
                 edline::Event::ReqCompletionFirst
             ));
             shell.line_mut().push_str("stale");
@@ -158,10 +158,10 @@ mod tests {
             shell.req_completion_first(&mut index).await;
             assert_eq!(shell.line(), hint);
             for character in " \"hello world\" \u{732b}".chars() {
-                shell.env().terminal().process_key(edline::serkey::Key::CookedChar(character)).await;
+                shell.context.terminal().process_key(edline::serkey::Key::CookedChar(character)).await;
             }
             assert!(matches!(
-                shell.env().terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::J)).await,
+                shell.context.terminal().process_key(edline::serkey::Key::CookedCtrl(edline::serkey::Ctrl::J)).await,
                 edline::Event::Entered
             ));
             shell.execute_command().await;
