@@ -15,5 +15,8 @@ pub use command::{Command, Commands};
 mod env;
 pub use env::Env;
 
+mod shell;
+pub use shell::Shell;
+
 mod task;
 pub use task::task;

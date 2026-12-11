@@ -35,7 +35,7 @@ async fn main() -> std::io::Result<()> {
     let key_reader = shell::serkey::Reader::new(stdin);
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
-    commands.add("arg", "", async move |env| {
+    commands.add("arg", "", async move |_env, args| {
         struct Args<'a> {
             file_name: &'a str,
             args: Vec<&'a str>,
@@ -48,10 +48,10 @@ async fn main() -> std::io::Result<()> {
                 Args { file_name, args }
             }
         }
-        let args = Args::parse(env.args());
-        //env.print("hello\n").await;
-        //env.print(format!("file_name: {}\n", args.file_name).as_str()).await;
-        //env.print(format!("args: {:?}\n", args.args).as_str()).await;
+        let _args = Args::parse(args);
+        //_env.print("hello\n").await;
+        //_env.print(format!("file_name: {}\n", _args.file_name).as_str()).await;
+        //_env.print(format!("args: {:?}\n", _args.args).as_str()).await;
     });
     shell::task(terminal, key_reader, commands).await;
     crossterm::terminal::disable_raw_mode()?;

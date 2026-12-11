@@ -1,4 +1,4 @@
-use crate::{Commands, Env, keycode, serkey};
+use crate::{Commands, Env, Shell, keycode, serkey};
 
 /// Runs the shell, taking ownership of its command list.
 pub async fn task<T: edline::Output>(
@@ -6,28 +6,28 @@ pub async fn task<T: edline::Output>(
     mut key_reader: impl keycode::ReadKey,
     commands: Commands<T>,
 ) {
-    let mut env = Env::new(terminal, commands);
-    env.terminal().begin().await;
-    env.terminal().set_prompt("> ");
+    let mut shell = Shell::new(Env::new(terminal, commands));
+    shell.env().terminal().begin().await;
+    shell.env().terminal().set_prompt("> ");
     let mut index_command = usize::MAX;
     loop {
-        let key = env.terminal().read_key(&mut key_reader).await;
+        let key = shell.env().terminal().read_key(&mut key_reader).await;
         if let Ok(key) = key {
             if let serkey::Key::CookedCtrl(serkey::Ctrl::C) = key {
                 break;
             }
-            match env.terminal().process_key(key).await {
+            match shell.env().terminal().process_key(key).await {
                 edline::Event::Entered => {
-                    env.execute_command().await;
+                    shell.execute_command().await;
                 }
                 edline::Event::ReqCompletionFirst => {
-                    env.req_completion_first(&mut index_command).await;
+                    shell.req_completion_first(&mut index_command).await;
                 }
                 edline::Event::ReqCompletionPrev => {
-                    env.req_completion_prev(&mut index_command).await;
+                    shell.req_completion_prev(&mut index_command).await;
                 }
                 edline::Event::ReqCompletionNext => {
-                    env.req_completion_next(&mut index_command).await;
+                    shell.req_completion_next(&mut index_command).await;
                 }
                 edline::Event::None => {}
             }

@@ -12,18 +12,20 @@ pub(crate) trait CommandExecute<T: Output> {
     fn call<'env, 'terminal>(
         &'env mut self,
         env: &'env mut crate::Env<'terminal, T>,
+        args: crate::Args<'env>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>>;
 }
 
 impl<T: Output, F> CommandExecute<T> for F
 where
-    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+    F: for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>, crate::Args<'env>),
 {
     fn call<'env, 'terminal>(
         &'env mut self,
         env: &'env mut crate::Env<'terminal, T>,
+        args: crate::Args<'env>,
     ) -> Pin<Box<dyn Future<Output = ()> + 'env>> {
-        Box::pin(self(env))
+        Box::pin(self(env, args))
     }
 }
 
@@ -32,9 +34,9 @@ impl<T: Output> Command<T> {
         Rc::clone(&self.execute)
     }
 
-    /// Runs the command with the given environment.
-    pub async fn execute(&mut self, env: &mut crate::Env<'_, T>) {
-        self.execute.borrow_mut().call(env).await;
+    /// Runs the command with the given environment and command-line arguments.
+    pub async fn execute(&mut self, env: &mut crate::Env<'_, T>, args: crate::Args<'_>) {
+        self.execute.borrow_mut().call(env, args).await;
     }
 }
 
@@ -53,11 +55,12 @@ impl<T: Output> Commands<T> {
     }
 
     /// Adds an async command that may capture and mutate owned `'static` state.
+    /// Arguments include the command name as their first item.
     ///
     /// ```
     /// let mut commands = embedded_shell::Commands::<edline::DummyOutput>::new();
     /// let mut count = 0;
-    /// commands.add("count", "", async move |env| {
+    /// commands.add("count", "", async move |env, _args| {
     ///     count += 1;
     ///     env.print(&format!("Count: {count}\n")).await;
     /// });
@@ -69,7 +72,7 @@ impl<T: Output> Commands<T> {
         execute: F,
     )
     where
-        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>),
+        F: 'static + for<'env, 'terminal> AsyncFnMut(&'env mut crate::Env<'terminal, T>, crate::Args<'env>),
     {
         let command = Command {
             name,
@@ -147,35 +150,34 @@ impl<T: Output> Commands<T> {
 pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     use core::fmt::Write;
     let mut n = 0;
-    commands.add("args", "show command line arguments", async |env| {
+    commands.add("args", "show command line arguments", async |env, args| {
         env.print("Command line arguments:\n").await;
-        let (args, terminal) = env.args_and_terminal();
         for (n, arg) in args.enumerate() {
-            terminal.print(&alloc::format!("arg#{} {}\n", n, arg)).await;
+            env.print(&alloc::format!("arg#{} {}\n", n, arg)).await;
         }
     });
-    commands.add("example", "An example command", async |env| {
+    commands.add("example", "An example command", async |env, _args| {
         env.print("Example command executed\n").await;
     });
-    commands.add("closure", "count up captured variable in closure", async move |env| {
+    commands.add("closure", "count up captured variable in closure", async move |env, _args| {
         n += 1;
         let mut sbuf = heapless::String::<64>::new();
         write!(sbuf, "closure command executed {} times\n", n).unwrap();
         env.print(sbuf.as_str()).await;
     });
-    commands.add("closure-another", "count up captured variable in closure", async move |env| {
+    commands.add("closure-another", "count up captured variable in closure", async move |env, _args| {
         n += 1;
         let mut sbuf = heapless::String::<64>::new();
         write!(sbuf, "closure-another command executed {} times\n", n).unwrap();
         env.print(sbuf.as_str()).await;
     });
-    commands.add("cd", "change directory", async |env| {
+    commands.add("cd", "change directory", async |env, _args| {
         env.print("Change directory command executed\n").await;
     });
-    commands.add("dir", "list directory contents", async |env| {
+    commands.add("dir", "list directory contents", async |env, _args| {
         env.print("List directory contents command executed\n").await;
     });
-    commands.add("help", "show help", async |env| {
+    commands.add("help", "show help", async |env, _args| {
         env.print("Available commands:\n").await;
         let (commands, terminal) = env.commands_and_terminal();
         let width = commands.max_name_len();
@@ -183,22 +185,22 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
             terminal.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
         }
     });
-    commands.add("clear", "clear the screen", async |env| {
+    commands.add("clear", "clear the screen", async |env, _args| {
         env.print("Clear screen command executed\n").await;
     });
-    commands.add("echo", "print arguments", async |env| {
+    commands.add("echo", "print arguments", async |env, _args| {
         env.print("Print arguments command executed\n").await;
     });
-    commands.add("pwd", "show current directory", async |env| {
+    commands.add("pwd", "show current directory", async |env, _args| {
         env.print("Show current directory command executed\n").await;
     });
-    commands.add("cat", "display a file", async |env| {
+    commands.add("cat", "display a file", async |env, _args| {
         env.print("Display file command executed\n").await;
     });
-    commands.add("mkdir", "create a directory", async |env| {
+    commands.add("mkdir", "create a directory", async |env, _args| {
         env.print("Create directory command executed\n").await;
     });
-    commands.add("exit", "exit the shell", async |env| {
+    commands.add("exit", "exit the shell", async |env, _args| {
         env.print("Exit shell command executed\n").await;
     });
 }
@@ -230,15 +232,15 @@ mod tests {
         let cancel_observed = Arc::clone(&cancelled);
         let mut attempts = 0;
         let mut commands = Commands::<_>::new();
-        commands.add("alpha", "other", async |_| {});
-        commands.add("cancel", "", async move |_| {
+        commands.add("alpha", "other", async |_, _| {});
+        commands.add("cancel", "", async move |_, _| {
             attempts += 1;
             cancel_observed.store(attempts, Ordering::SeqCst);
             if attempts == 1 {
                 core::future::pending::<()>().await;
             }
         });
-        commands.add("count", "", async move |env| {
+        commands.add("count", "", async move |env, _args| {
             assert_eq!(env.commands().len(), 3);
             assert_eq!(env.commands().get_by_name("count").unwrap().name, "count");
             assert_eq!(env.commands().get_by_name("alpha").unwrap().description, "other");
@@ -249,33 +251,40 @@ mod tests {
 
         let mut env = crate::Env::new(terminal, commands);
         assert!(env.commands().get_by_name("missing").is_none());
-        env.line_mut().push_str("count");
+        let count_command = env.commands().get_by_name("count").unwrap().executor();
         for expected in 1..=2 {
-            let mut future = core::pin::pin!(env.execute_command());
+            let mut future = core::pin::pin!(async {
+                count_command.borrow_mut().call(&mut env, crate::Args::new("count")).await;
+            });
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(observed.load(Ordering::SeqCst), expected - 1);
             assert!(matches!(future.as_mut().poll(&mut context), Poll::Ready(())));
             assert_eq!(observed.load(Ordering::SeqCst), expected);
         }
-        env.line_mut().clear();
-        env.line_mut().push_str("cancel");
+        let cancel_command = env.commands().get_by_name("cancel").unwrap().executor();
         {
-            let mut future = core::pin::pin!(env.execute_command());
+            let mut future = core::pin::pin!(async {
+                cancel_command.borrow_mut().call(&mut env, crate::Args::new("cancel")).await;
+            });
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Pending));
         }
         {
-            let mut future = core::pin::pin!(env.execute_command());
+            let mut future = core::pin::pin!(async {
+                cancel_command.borrow_mut().call(&mut env, crate::Args::new("cancel")).await;
+            });
             assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(())));
         }
         assert_eq!(cancelled.load(Ordering::SeqCst), 2);
         assert_eq!(Arc::strong_count(&observed), 2);
+        drop(count_command);
+        drop(cancel_command);
         drop(env);
         assert_eq!(Arc::strong_count(&observed), 1);
     }
 
     #[test]
     fn add_accepts_async_functions() {
-        async fn execute(_env: &mut crate::Env<'_, DummyOutput>) {}
+        async fn execute(_env: &mut crate::Env<'_, DummyOutput>, _args: crate::Args<'_>) {}
 
         let mut commands = Commands::<DummyOutput>::new();
         commands.add("plain", "", execute);
@@ -285,9 +294,9 @@ mod tests {
     #[test]
     fn add_inserts_commands_in_name_order() {
         let mut commands = Commands::<DummyOutput>::new();
-        commands.add("zeta", "", async |_| {});
-        commands.add("alpha", "", async |_| {});
-        commands.add("beta", "", async |_| {});
+        commands.add("zeta", "", async |_, _| {});
+        commands.add("alpha", "", async |_, _| {});
+        commands.add("beta", "", async |_, _| {});
 
         let names: Vec<_, 3> = commands.iter().map(|command| command.name).collect();
         assert_eq!(names.as_slice(), ["alpha", "beta", "zeta"]);
@@ -297,10 +306,10 @@ mod tests {
     fn max_name_len_counts_characters_and_handles_empty_commands() {
         let mut commands = Commands::<DummyOutput>::new();
         assert_eq!(commands.max_name_len(), 0);
-        commands.add("abcd", "", async |_| {});
-        commands.add("a\u{732b}\u{72ac}", "", async |_| {});
+        commands.add("abcd", "", async |_, _| {});
+        commands.add("a\u{732b}\u{72ac}", "", async |_, _| {});
         assert_eq!(commands.max_name_len(), 4);
-        commands.add("\u{732b}\u{72ac}abc", "", async |_| {});
+        commands.add("\u{732b}\u{72ac}abc", "", async |_, _| {});
         assert_eq!(commands.max_name_len(), 5);
     }
 
@@ -309,7 +318,7 @@ mod tests {
         let mut commands = Commands::<DummyOutput>::new();
         for i in 0..64 {
             let name = if i % 2 == 0 { "zeta" } else { "alpha" };
-            commands.add(name, "", async |_| {});
+            commands.add(name, "", async |_, _| {});
         }
 
         assert_eq!(commands.len(), 64);
@@ -322,8 +331,8 @@ mod tests {
     #[test]
     fn get_by_name_returns_first_match_and_none_for_missing_name() {
         let mut commands = Commands::<DummyOutput>::new();
-        commands.add("alpha", "first", async |_| {});
-        commands.add("alpha", "second", async |_| {});
+        commands.add("alpha", "first", async |_, _| {});
+        commands.add("alpha", "second", async |_, _| {});
 
         assert_eq!(
             commands.get_by_name("alpha").map(|command| command.description),
@@ -339,9 +348,9 @@ mod tests {
     #[test]
     fn find_next_and_prev_wrap_from_the_start_index() {
         let mut commands = Commands::<DummyOutput>::new();
-        commands.add("alpha", "", async |_| {});
-        commands.add("beta", "", async |_| {});
-        commands.add("gamma", "", async |_| {});
+        commands.add("alpha", "", async |_, _| {});
+        commands.add("beta", "", async |_, _| {});
+        commands.add("gamma", "", async |_, _| {});
 
         let mut next_index = 2;
         assert_eq!(
@@ -376,8 +385,8 @@ mod tests {
     #[test]
     fn find_next_and_prev_return_none_without_a_match() {
         let mut commands = Commands::<DummyOutput>::new();
-        commands.add("alpha", "", async |_| {});
-        commands.add("beta", "", async |_| {});
+        commands.add("alpha", "", async |_, _| {});
+        commands.add("beta", "", async |_, _| {});
 
         let mut index = 1;
         assert!(commands.find_next("missing", &mut index).is_none());
@@ -387,9 +396,9 @@ mod tests {
     #[test]
     fn find_next_and_prev_cycle_through_matching_indices() {
         let mut commands = Commands::<DummyOutput>::new();
-        commands.add("alpha", "", async |_| {});
-        commands.add("alpine", "", async |_| {});
-        commands.add("beta", "", async |_| {});
+        commands.add("alpha", "", async |_, _| {});
+        commands.add("alpine", "", async |_, _| {});
+        commands.add("beta", "", async |_, _| {});
 
         let mut index = usize::MAX;
         for expected in [0, 1, 0] {
