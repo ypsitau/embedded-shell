@@ -35,6 +35,24 @@ async fn main() -> std::io::Result<()> {
     let key_reader = shell::serkey::Reader::new(stdin);
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
+    commands.add("arg", "", async move |env| {
+        struct Args<'a> {
+            file_name: &'a str,
+            args: Vec<&'a str>,
+        }
+        impl<'a> Args<'a> {
+            fn parse(iter: impl Iterator<Item = &'a str>) -> Self {
+                let mut iter = iter;
+                let file_name = iter.next().unwrap_or("");
+                let args = iter.collect();
+                Args { file_name, args }
+            }
+        }
+        let args = Args::parse(env.args());
+        //env.print("hello\n").await;
+        //env.print(format!("file_name: {}\n", args.file_name).as_str()).await;
+        //env.print(format!("args: {:?}\n", args.args).as_str()).await;
+    });
     shell::task(terminal, key_reader, commands).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
