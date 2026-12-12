@@ -68,7 +68,7 @@ impl ArgParser {
         Self { arg_specs }
     }
 
-    pub fn parse(&self, args: shell::Args, mut func: impl FnMut(&ArgSpec, &str)) {
+    pub fn parse<'a>(&self, args: shell::Args<'a>, mut func: impl FnMut(&ArgSpec, &'a str)) {
         enum State {
             Initial,
             Value,
@@ -81,7 +81,7 @@ impl ArgParser {
             match state {
                 State::Initial => {
                     if arg.starts_with("--") {
-                        let mut arg = &arg[2..];
+                        let arg = &arg[2..];
                         let mut long_name = arg;
                         if let Some((first, second)) = arg.split_once('=') {
                             long_name = first;
@@ -108,7 +108,7 @@ impl ArgParser {
                             // error: unknown argument
                         }
                     } else if arg.starts_with("-") {
-                        let mut arg = &arg[1..];
+                        let arg = &arg[1..];
                         let short_name = arg;
                         arg_spec = self.arg_specs.iter().find(|arg_spec| arg_spec.short == short_name);
                         if let Some(arg_spec) = arg_spec {
@@ -187,7 +187,7 @@ async fn main() -> std::io::Result<()> {
     let key_reader = shell::serkey::Reader::new(stdin);
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
-    commands.add("arg", "", async move |_context, args| {
+    commands.add("arg", "", async move |context, args| {
         let arg_parser = {
             const ARG_SPECS: &[ArgSpec] = &[
                 ArgSpec::new_flag("arg1").description("Argument 1").long("arg1").short("a"),
@@ -213,6 +213,11 @@ async fn main() -> std::io::Result<()> {
                 _ => {}
             }
         });
+        context.print(format!("arg1: {}\n", arg1).as_str()).await;
+        context.print(format!("arg2: {}\n", arg2).as_str()).await;
+        context.print(format!("arg3: {}\n", arg3).as_str()).await;
+        context.print(format!("arg4: {}\n", arg4).as_str()).await;
+        context.print(format!("arg5: {}\n", arg5).as_str()).await;
     });
     let mut shell = shell::Shell::new(terminal, commands);
     shell.task(key_reader).await;
