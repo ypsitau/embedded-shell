@@ -20,8 +20,8 @@ impl<'a, T: Output> Context<'a, T> {
         &self.commands
     }
 
-    pub fn commands_and_terminal(&mut self) -> (&crate::Commands<T>, &mut Terminal<'a, T>) {
-        (&self.commands, &mut self.terminal)
+    pub fn terminal_and_commands(&mut self) -> (&mut Terminal<'a, T>, &crate::Commands<T>) {
+        (&mut self.terminal, &self.commands)
     }
 
     pub async fn print(&mut self, s: &str) {

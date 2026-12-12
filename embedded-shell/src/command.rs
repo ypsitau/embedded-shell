@@ -179,7 +179,7 @@ pub fn add_dummy_commands<T: Output>(commands: &mut Commands<T>) {
     });
     commands.add("help", "show help", async |context, _args| {
         context.print("Available commands:\n").await;
-        let (commands, terminal) = context.commands_and_terminal();
+        let (terminal, commands) = context.terminal_and_commands();
         let width = commands.max_name_len();
         for command in commands.iter() {
             terminal.print(&alloc::format!("{:<width$} {}\n", command.name, command.description)).await;
