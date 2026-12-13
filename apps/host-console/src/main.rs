@@ -39,11 +39,11 @@ async fn main() -> std::io::Result<()> {
     commands.add("arg", "", async move |context, args| {
         let arg_parser = {
             const ARG_SPECS: &[shell::ArgSpec] = &[
-                shell::ArgSpec::new_flag("arg1").description("Argument 1").long("arg1").short("a"),
-                shell::ArgSpec::new_flag("arg2").description("Argument 2").long("arg2").short("b"),
-                shell::ArgSpec::new_value("arg3").description("Argument 3"),
-                shell::ArgSpec::new_value("arg4").description("Argument 4").long("arg4").short("d"),
-                shell::ArgSpec::new_value("arg5").description("Argument 5").long("arg5").short("e"),
+                shell::ArgSpec::flag("arg1").desc("Argument 1").long("arg1").short("a"),
+                shell::ArgSpec::flag("arg2").desc("Argument 2").long("arg2").short("b"),
+                shell::ArgSpec::string("arg3").desc("Argument 3"),
+                shell::ArgSpec::string("arg4").desc("Argument 4").long("arg4").short("d"),
+                shell::ArgSpec::string("arg5").desc("Argument 5").long("arg5").short("e"),
             ];
             shell::ArgParser::new(ARG_SPECS)
         };

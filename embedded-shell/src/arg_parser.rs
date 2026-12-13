@@ -1,41 +1,41 @@
-use crate::args::Args;
+use crate::args;
 
 enum ArgType {
     Flag,
-    Value,
+    String,
 }
 
 pub struct ArgSpec {
     pub name: &'static str,
     arg_type: ArgType,
-    description: &'static str,
+    desc: &'static str,
     long: &'static str,
     short: &'static str,
 }
 
 impl ArgSpec {
-    pub const fn new_flag(name: &'static str) -> Self {
+    pub const fn flag(name: &'static str) -> Self {
         Self {
             name,
             arg_type: ArgType::Flag,
-            description: "",
+            desc: "",
             long: "",
             short: "",
         }
     }
 
-    pub const fn new_value(name: &'static str) -> Self {
+    pub const fn string(name: &'static str) -> Self {
         Self {
             name,
-            arg_type: ArgType::Value,
-            description: "",
+            arg_type: ArgType::String,
+            desc: "",
             long: "",
             short: "",
         }
     }
 
-    pub const fn description(mut self, description: &'static str) -> Self {
-        self.description = description;
+    pub const fn desc(mut self, desc: &'static str) -> Self {
+        self.desc = desc;
         self
     }
 
@@ -50,11 +50,11 @@ impl ArgSpec {
     }
 
     const fn is_positional(&self) -> bool {
-        matches!(self.arg_type, ArgType::Value) && self.long.is_empty() && self.short.is_empty()
+        matches!(self.arg_type, ArgType::String) && self.long.is_empty() && self.short.is_empty()
     }
 
     const fn needs_value(&self) -> bool {
-        matches!(self.arg_type, ArgType::Value)
+        matches!(self.arg_type, ArgType::String)
     }
 }
 
@@ -67,7 +67,7 @@ impl ArgParser {
         Self { arg_specs }
     }
 
-    pub fn parse<'a>(&self, args: Args<'a>, mut func: impl FnMut(&ArgSpec, &'a str)) {
+    pub fn parse<'a>(&self, args: args::Args<'a>, mut func: impl FnMut(&ArgSpec, &'a str)) {
         enum State {
             Initial,
             Value,
@@ -88,14 +88,11 @@ impl ArgParser {
                         } else {
                             value = None;
                         }
-                        arg_spec = self
-                            .arg_specs
-                            .iter()
-                            .find(|arg_spec| arg_spec.long == long_name);
+                        arg_spec = self.arg_specs.iter().find(|arg_spec| arg_spec.long == long_name);
                         if let Some(arg_spec) = arg_spec {
                             if arg_spec.needs_value() {
                                 if let Some(value) = value {
-                                    func(arg_spec, value);
+                                    func(arg_spec, args::unquote(value));
                                 } else {
                                     state = State::Value;
                                 }
@@ -110,10 +107,7 @@ impl ArgParser {
                     } else if arg.starts_with("-") {
                         let arg = &arg[1..];
                         let short_name = arg;
-                        arg_spec = self
-                            .arg_specs
-                            .iter()
-                            .find(|arg_spec| arg_spec.short == short_name);
+                        arg_spec = self.arg_specs.iter().find(|arg_spec| arg_spec.short == short_name);
                         if let Some(arg_spec) = arg_spec {
                             if arg_spec.needs_value() {
                                 state = State::Value;
@@ -124,7 +118,7 @@ impl ArgParser {
                             // error: unknown argument
                         }
                     } else if let Some(arg_spec) = self.next_positional_arg_spec(&mut i_arg_spec) {
-                        func(arg_spec, arg);
+                        func(arg_spec, args::unquote(arg));
                     } else {
                         // error: unexpected positional argument
                     }
@@ -132,7 +126,7 @@ impl ArgParser {
                 State::Value => {
                     if let Some(value) = value.take() {
                         if let Some(arg_spec) = arg_spec {
-                            func(arg_spec, value);
+                            func(arg_spec, args::unquote(value));
                         }
                     }
                     state = State::Initial;
