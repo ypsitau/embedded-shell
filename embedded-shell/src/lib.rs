@@ -1,4 +1,4 @@
-#![no_std]
+//#![no_std]
 
 extern crate alloc;
 
@@ -19,4 +19,4 @@ mod shell;
 pub use shell::Shell;
 
 mod arg_parser;
-pub use arg_parser::{ArgParser, ArgSpec};
+pub use arg_parser::{ArgParser, ArgSpecBuilder, ArgSpec};

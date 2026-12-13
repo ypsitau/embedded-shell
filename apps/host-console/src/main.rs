@@ -39,11 +39,11 @@ async fn main() -> std::io::Result<()> {
     commands.add("arg", "", async move |context, args| {
         let arg_parser = {
             const ARG_SPECS: &[shell::ArgSpec] = &[
-                shell::ArgSpec::flag("arg1").desc("Argument 1").long("arg1").short("a"),
-                shell::ArgSpec::flag("arg2").desc("Argument 2").long("arg2").short("b"),
-                shell::ArgSpec::string("arg3").desc("Argument 3"),
-                shell::ArgSpec::string("arg4").desc("Argument 4").long("arg4").short("d"),
-                shell::ArgSpec::string("arg5").desc("Argument 5").long("arg5").short("e"),
+                shell::ArgSpecBuilder::flag("arg1").desc("Argument 1").long("arg1").short("a").build(),
+                shell::ArgSpecBuilder::flag("arg2").desc("Argument 2").long("arg2").short("b").build(),
+                shell::ArgSpecBuilder::value("arg3").desc("Argument 3").build(),
+                shell::ArgSpecBuilder::value("arg4").desc("Argument 4").long("arg4").short("d").build(),
+                shell::ArgSpecBuilder::value("arg5").desc("Argument 5").long("arg5").short("e").build(),
             ];
             shell::ArgParser::new(ARG_SPECS)
         };
@@ -53,7 +53,7 @@ async fn main() -> std::io::Result<()> {
         let mut arg4 = "";
         let mut arg5 = "";
         arg_parser.parse(args, |arg_spec, arg| {
-            match arg_spec.name {
+            match arg_spec.name() {
                 "arg1" => { arg1 = true; }
                 "arg2" => { arg2 = true; }
                 "arg3" => { arg3 = arg; }
@@ -68,8 +68,8 @@ async fn main() -> std::io::Result<()> {
         context.print(format!("arg4: {}\n", arg4).as_str()).await;
         context.print(format!("arg5: {}\n", arg5).as_str()).await;
     });
-    let mut shell = shell::Shell::new(terminal, commands);
-    shell.task(key_reader).await;
+    let mut sh = shell::Shell::new(terminal, commands);
+    sh.task(key_reader).await;
     crossterm::terminal::disable_raw_mode()?;
     #[cfg(windows)]
     unsafe {
