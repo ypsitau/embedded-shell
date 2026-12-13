@@ -17,3 +17,6 @@ pub use context::Context;
 
 mod shell;
 pub use shell::Shell;
+
+mod arg_parser;
+pub use arg_parser::{ArgParser, ArgSpec};
