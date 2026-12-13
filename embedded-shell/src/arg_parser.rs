@@ -156,7 +156,7 @@ impl ArgParser {
         let mut state = State::Initial;
         let mut arg_spec = None;
         let mut i_arg_spec = usize::MAX;
-        for arg in args {
+        for arg in args.skip(1) {
             match state {
                 State::Initial => {
                     if arg.starts_with("--") {
@@ -211,6 +211,9 @@ impl ArgParser {
                     state = State::Initial;
                 }
             }
+        }
+        if matches!(state, State::Value) {
+            return Err(ParseError::MissingValue);
         }
         if let Some(arg_spec) = self.next_positional_arg_spec(&mut i_arg_spec) {
             if arg_spec.is_required() {
@@ -273,13 +276,13 @@ mod tests {
             ArgParser::new(ARG_SPECS)
         };
         let cases = [
-            ("", ""),
-            ("-a", "arg1=true"),
-            ("-b", "arg2=true"),
-            ("-x", "Error: UnknownArgument"),
-            ("--xxx", "Error: UnknownArgument"),
-            ("-a -b", "arg1=true arg2=true"),
-            ("--arg1 --arg2", "arg1=true arg2=true"),
+            ("cmd", ""),
+            ("cmd -a", "arg1=true"),
+            ("cmd -b", "arg2=true"),
+            ("cmd -x", "Error: UnknownArgument"),
+            ("cmd --xxx", "Error: UnknownArgument"),
+            ("cmd -a -b", "arg1=true arg2=true"),
+            ("cmd --arg1 --arg2", "arg1=true arg2=true"),
         ];
         do_test(&cases, &arg_parser);
         //-----------------------------------------------------------------------------------------
@@ -292,15 +295,15 @@ mod tests {
             ArgParser::new(ARG_SPECS)
         };
         let cases = [
-            ("", ""),
-            (r#"-a value"#, "arg1=[value]"),
-            (r#"-b value"#, "arg2=[value]"),
-            (r#"-a value_a -b value_b"#, "arg1=[value_a] arg2=[value_b]"),
-            (r#"--arg1 value_a --arg2 value_b"#, "arg1=[value_a] arg2=[value_b]"),
-            (r#"--arg1=value_a --arg2=value_b"#, "arg1=[value_a] arg2=[value_b]"),
-            (r#"--arg1="value_a" --arg2="value_b""#, "arg1=[value_a] arg2=[value_b]"),
-            (r#"--arg1="value    a" --arg2="value  b""#, "arg1=[value    a] arg2=[value  b]"),
-            (r#"--arg3 value_c"#, "arg3=[value_c]"),
+            ("cmd", ""),
+            (r#"cmd -a value"#, "arg1=[value]"),
+            (r#"cmd -b value"#, "arg2=[value]"),
+            (r#"cmd -a value_a -b value_b"#, "arg1=[value_a] arg2=[value_b]"),
+            (r#"cmd --arg1 value_a --arg2 value_b"#, "arg1=[value_a] arg2=[value_b]"),
+            (r#"cmd --arg1=value_a --arg2=value_b"#, "arg1=[value_a] arg2=[value_b]"),
+            (r#"cmd --arg1="value_a" --arg2="value_b""#, "arg1=[value_a] arg2=[value_b]"),
+            (r#"cmd --arg1="value    a" --arg2="value  b""#, "arg1=[value    a] arg2=[value  b]"),
+            (r#"cmd --arg3 value_c"#, "arg3=[value_c]"),
         ];
         do_test(&cases, &arg_parser);
         //-----------------------------------------------------------------------------------------
@@ -312,9 +315,9 @@ mod tests {
             ArgParser::new(ARG_SPECS)
         };
         let cases = [
-            ("", "Error: MissingValue"),
-            (r#"value-1"#, "Error: MissingValue"),
-            (r#"value-1 value-2"#, "arg1=[value-1] arg2=[value-2]"),
+            ("cmd", "Error: MissingValue"),
+            (r#"cmd value-1"#, "Error: MissingValue"),
+            (r#"cmd value-1 value-2"#, "arg1=[value-1] arg2=[value-2]"),
         ];
         do_test(&cases, &arg_parser);
         //-----------------------------------------------------------------------------------------
@@ -326,9 +329,9 @@ mod tests {
             ArgParser::new(ARG_SPECS)
         };
         let cases = [
-            ("", "Error: MissingValue"),
-            (r#"value-1"#, "arg1=[value-1]"),
-            (r#"value-1 value-2"#, "arg1=[value-1] arg2=[value-2]"),
+            ("cmd", "Error: MissingValue"),
+            (r#"cmd value-1"#, "arg1=[value-1]"),
+            (r#"cmd value-1 value-2"#, "arg1=[value-1] arg2=[value-2]"),
         ];
         do_test(&cases, &arg_parser);
     }
