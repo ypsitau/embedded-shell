@@ -10,6 +10,7 @@ readme = { workspace = true }
 
 [dependencies]
 edline = { workspace = true }
+const-args = { workspace = true }
 
 embedded-hal-async = { workspace = true }
 embedded-io-async = { workspace = true }
