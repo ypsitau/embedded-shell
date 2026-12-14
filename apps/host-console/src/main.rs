@@ -85,7 +85,7 @@ async fn main() -> std::io::Result<()> {
                 context.print(&format!("Parsed arguments: {:?}\n", parsed_args)).await;
             }
             Err(err) => {
-                context.print(&format!("Error parsing arguments: {:?}\n", err)).await;
+                context.print(&format!("Error parsing arguments: {}\n", err)).await;
             }
         }
     });
