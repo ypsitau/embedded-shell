@@ -3,7 +3,6 @@ use embedded_shell as shell;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
-
     crossterm::terminal::enable_raw_mode()?;
     #[cfg(windows)]
     let mode_saved = unsafe {
@@ -37,42 +36,57 @@ async fn main() -> std::io::Result<()> {
     let mut commands = shell::Commands::new();
     shell::command::add_dummy_commands(&mut commands);
     commands.add("arg-parser", "", async move |context, args| {
-        let arg_parser = {
-            const ARG_SPECS: &[shell::ArgSpec] = &[
-                shell::ArgSpecBuilder::flag("arg1").desc("Argument 1").long("_").short("a").build(),
-                shell::ArgSpecBuilder::flag("arg2").desc("Argument 2").long("_").short("b").build(),
-                shell::ArgSpecBuilder::value("arg3").desc("Argument 3").long("_").short("c").build(),
-                shell::ArgSpecBuilder::value("arg4").desc("Argument 4").long("_").short("d").build(),
-                shell::ArgSpecBuilder::value("arg5").desc("Argument 5").build(),
-                shell::ArgSpecBuilder::value("arg6").desc("Argument 6").build(),
-            ];
-            shell::ArgParser::new(ARG_SPECS)
-        };
-        let mut arg1 = false;
-        let mut arg2 = false;
-        let mut arg3 = "";
-        let mut arg4 = "";
-        let mut arg5 = "";
-        let mut arg6 = "";
-        if let Err(err) = arg_parser.parse(args, |arg_spec, arg| {
-            match arg_spec.name() {
-                "arg1" => { arg1 = true; }
-                "arg2" => { arg2 = true; }
-                "arg3" => { arg3 = arg; }
-                "arg4" => { arg4 = arg; }
-                "arg5" => { arg5 = arg; }
-                "arg6" => { arg6 = arg; }
-                _ => {}
+        #[derive(Debug)]
+        struct Args<'a> {
+            flag1: bool,
+            flag2: bool,
+            value1: Option<&'a str>,
+            value2: Option<&'a str>,
+            arg1: Option<&'a str>,
+            arg2: Option<&'a str>,
+        }
+        impl<'a> Args<'a> {
+            fn parse(iter: impl Iterator<Item = &'a str>) -> Result<Self, shell::ArgParserError> {
+                let mut args = Self {
+                    flag1: false,
+                    flag2: false,
+                    value1: None,
+                    value2: None,
+                    arg1: None,
+                    arg2: None,
+                };
+                let arg_parser = {
+                    const ARG_SPECS: &[shell::ArgSpec] = &[
+                        shell::ArgSpec::opt_flag("flag1").short("f"),
+                        shell::ArgSpec::opt_flag("flag2").short("g"),
+                        shell::ArgSpec::opt_value("value1").short("v"),
+                        shell::ArgSpec::opt_value("value2").short("w"),
+                        shell::ArgSpec::arg("arg1"),
+                        shell::ArgSpec::arg("arg2"),
+                    ];
+                    shell::ArgParser::new(ARG_SPECS)
+                };
+                arg_parser.parse(iter, |arg_spec, value| {
+                    match arg_spec.name {
+                        "flag1" => args.flag1 = true,
+                        "flag2" => args.flag2 = true,
+                        "value1" => args.value1 = Some(value),
+                        "value2" => args.value2 = Some(value),
+                        "arg1" => args.arg1 = Some(value),
+                        "arg2" => args.arg2 = Some(value),
+                        _ => (),
+                    }
+                })?;
+                Ok(args)
             }
-        }) {
-            context.print(format!("Error: {:?}\n", err).as_str()).await;
-        } else {
-            context.print(format!("arg1: {}\n", arg1).as_str()).await;
-            context.print(format!("arg2: {}\n", arg2).as_str()).await;
-            context.print(format!("arg3: {}\n", arg3).as_str()).await;
-            context.print(format!("arg4: {}\n", arg4).as_str()).await;
-            context.print(format!("arg5: {}\n", arg5).as_str()).await;
-            context.print(format!("arg6: {}\n", arg6).as_str()).await;
+        }
+        match Args::parse(args) {
+            Ok(parsed_args) => {
+                context.print(&format!("Parsed arguments: {:?}\n", parsed_args)).await;
+            }
+            Err(err) => {
+                context.print(&format!("Error parsing arguments: {:?}\n", err)).await;
+            }
         }
     });
     let mut sh = shell::Shell::new(terminal, commands);

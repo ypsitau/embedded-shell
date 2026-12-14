@@ -10,6 +10,7 @@ default-members = ["apps/host-console"]
 embedded-shell = { path = "embedded-shell" }
 #edline = { version = "0.2.0", features = ["alloc"] }
 edline = { git = "https://github.com/ypsitau/edline.git", features = ["alloc"]}
+#const-args = { version = "0.0.1" }
 const-args = { git = "https://github.com/ypsitau/const-args.git" }
 
 embedded-hal-async = { version = "1.0.0" }
